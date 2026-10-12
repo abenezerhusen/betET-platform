@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { z } from "zod";
 import {
   Trash2,
@@ -15,7 +16,16 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useBets } from "@/context/BetContext";
-import { BetConfirmationModal } from "@/components/BetConfirmationModal";
+// Lazy-loaded: the confirmation modal (and its `jsbarcode`/ThermalTicket
+// dependency) only mounts AFTER a bet is placed, so it's pulled out of the
+// initial bundle and fetched on demand. Behaviour/UI are unchanged.
+const BetConfirmationModal = dynamic(
+  () =>
+    import("@/components/BetConfirmationModal").then(
+      (m) => m.BetConfirmationModal,
+    ),
+  { ssr: false },
+);
 import { FastButton } from "@/components/FastButton";
 import { betsApi, gamesApi } from "@/lib/api";
 import { getKioskContext } from "@/lib/kiosk";

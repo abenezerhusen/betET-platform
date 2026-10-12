@@ -34,6 +34,9 @@ export async function listGames(
     query: query as Record<string, string | number | undefined>,
     skipAuth: true,
     skipRefresh: true,
+    // Casino game catalog is slow-changing (admin-managed), not betting data —
+    // a short cache removes the repeated fetch on every home/games visit.
+    cacheTtl: 60 * 1000,
   });
 }
 
@@ -163,6 +166,8 @@ export async function getInternalGamesLobby(): Promise<LobbyResponse> {
   return apiRequest<LobbyResponse>('/api/games/lobby', {
     skipAuth: true,
     skipRefresh: true,
+    // Internal games lobby is slow-changing (admin-managed), not betting data.
+    cacheTtl: 60 * 1000,
   });
 }
 
@@ -179,6 +184,8 @@ export async function listExternalGames(): Promise<{ games: ExternalGameRow[] }>
   return apiRequest<{ games: ExternalGameRow[] }>('/api/games/external/list', {
     skipAuth: true,
     skipRefresh: true,
+    // External provider game list is slow-changing, not betting data.
+    cacheTtl: 60 * 1000,
   });
 }
 

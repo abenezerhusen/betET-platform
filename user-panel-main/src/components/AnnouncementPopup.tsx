@@ -127,6 +127,8 @@ export function AnnouncementPopup() {
           <img
             src={data.image_url}
             alt={data.title ?? 'Announcement'}
+            loading="lazy"
+            decoding="async"
             className="max-h-56 w-full object-cover"
           />
         ) : null}

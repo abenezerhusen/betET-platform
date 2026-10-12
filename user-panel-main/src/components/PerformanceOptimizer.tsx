@@ -108,22 +108,11 @@ export function PerformanceOptimizer() {
     if (process.env.NODE_ENV === 'development') {
       measureWebVitals();
     }
-
-    // Preload critical resources
-    const criticalResources = [
-      { url: '/api/matches', as: 'fetch' },
-      { url: '/api/odds', as: 'fetch' },
-    ];
-
-    // Note: In a real app, these would be actual API endpoints
-    // For now, this sets up the pattern
-
   }, [pathname, router]);
 
   // Listen for online/offline events
   useEffect(() => {
     const handleOnline = () => {
-      console.log('[Network] Back online');
       // Trigger sync of offline actions
       if ('serviceWorker' in navigator && 'sync' in ServiceWorkerRegistration.prototype) {
         navigator.serviceWorker.ready.then((registration: any) => {
@@ -133,7 +122,7 @@ export function PerformanceOptimizer() {
     };
 
     const handleOffline = () => {
-      console.log('[Network] Gone offline');
+      /* no-op: offline UX is handled by the service worker fallback */
     };
 
     window.addEventListener('online', handleOnline);

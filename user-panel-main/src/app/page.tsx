@@ -1106,6 +1106,9 @@ function HomePageInner() {
                     <img
                       src={banner.image_url}
                       alt={banner.title}
+                      // Above-the-fold hero → prioritise for a faster LCP.
+                      fetchPriority="high"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -1170,6 +1173,7 @@ function HomePageInner() {
                   <img
                     src={brandingCfg?.static_banner_image_url || "https://ext.same-assets.com/1203561035/2427311734.jpeg"}
                     alt="Promo"
+                    decoding="async"
                     className="h-16 sm:h-24 md:h-32 w-auto object-contain shrink-0"
                   />
                 )}

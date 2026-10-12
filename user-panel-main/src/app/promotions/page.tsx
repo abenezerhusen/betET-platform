@@ -834,6 +834,8 @@ export default function PromotionsPage() {
                   <img
                     src={promo.image}
                     alt={promo.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-40 sm:w-64 sm:h-48 object-cover flex-shrink-0"
                   />
                 ) : (

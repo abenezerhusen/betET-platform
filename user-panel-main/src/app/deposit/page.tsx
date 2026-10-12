@@ -655,6 +655,8 @@ function P2PDepositPanel() {
                   <img
                     src={screenshot}
                     alt="Payment screenshot"
+                    loading="lazy"
+                    decoding="async"
                     className="w-12 h-12 rounded object-cover border border-[var(--mezzo-border)]"
                   />
                   <span className="text-xs text-gray-300 truncate flex-1">

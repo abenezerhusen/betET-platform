@@ -5,7 +5,7 @@
 // below deletes every entry that doesn't start with the current prefix, so
 // stale chunks (especially Next.js `/_next/...` files from prior builds)
 // don't keep serving 404s after a deploy.
-const SW_VERSION = 'v25';
+const SW_VERSION = 'v26';
 const CACHE_NAME = `1birr-static-${SW_VERSION}`;
 const DYNAMIC_CACHE = `1birr-dynamic-${SW_VERSION}`;
 
@@ -89,7 +89,43 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static page navigations & assets — cache first, network fallback.
+  // HTML page navigations — NETWORK FIRST. The cached HTML from a previous
+  // deploy references old `/_next/static/...` chunk hashes; serving it after a
+  // redeploy makes those chunks 404 and the app dies at boot with a bare
+  // "client-side exception" (the React error boundaries can't run because their
+  // own chunk failed to load). Always fetching the live document keeps the HTML
+  // in lock-step with the current build's chunks. We still cache each fresh
+  // document and fall back to it (or offline.html) only when the network fails,
+  // so offline/PWA behaviour is preserved.
+  const accept = request.headers.get('accept') || '';
+  const isNavigation =
+    request.mode === 'navigate' || accept.includes('text/html');
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type !== 'error') {
+            const clone = response.clone();
+            caches
+              .open(DYNAMIC_CACHE)
+              .then((cache) => cache.put(request, clone))
+              .catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          const offline = await caches.match('/offline.html');
+          return offline || Response.error();
+        })
+    );
+    return;
+  }
+
+  // Other static assets (icons, images, manifest…) — cache first, network
+  // fallback. These are stable or content-addressed, so caching them is safe.
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
@@ -105,13 +141,7 @@ self.addEventListener('fetch', (event) => {
             .catch(() => undefined);
           return response;
         })
-        .catch(() => {
-          const accept = request.headers.get('accept') || '';
-          if (accept.includes('text/html')) {
-            return caches.match('/offline.html');
-          }
-          return Response.error();
-        });
+        .catch(() => Response.error());
     })
   );
 });

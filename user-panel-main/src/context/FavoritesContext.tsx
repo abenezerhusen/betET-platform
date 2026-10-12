@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useState, useEffect, useMemo, ReactNode } from "react";
 
 interface FavoritesContextType {
   favoriteMatches: string[];
@@ -72,39 +72,57 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     }
   }, [favoriteTeams]);
 
-  const toggleFavoriteMatch = (matchId: string) => {
+  // Functional-update setters → stable identities (empty deps).
+  const toggleFavoriteMatch = useCallback((matchId: string) => {
     setFavoriteMatches(prev =>
       prev.includes(matchId)
         ? prev.filter(id => id !== matchId)
         : [...prev, matchId]
     );
-  };
+  }, []);
 
-  const toggleFavoriteTeam = (team: string) => {
+  const toggleFavoriteTeam = useCallback((team: string) => {
     setFavoriteTeams(prev =>
       prev.includes(team)
         ? prev.filter(t => t !== team)
         : [...prev, team]
     );
-  };
+  }, []);
 
-  const isFavoriteMatch = (matchId: string) => {
-    return favoriteMatches.includes(matchId);
-  };
+  const isFavoriteMatch = useCallback(
+    (matchId: string) => favoriteMatches.includes(matchId),
+    [favoriteMatches],
+  );
 
-  const isFavoriteTeam = (team: string) => {
-    return favoriteTeams.includes(team);
-  };
+  const isFavoriteTeam = useCallback(
+    (team: string) => favoriteTeams.includes(team),
+    [favoriteTeams],
+  );
 
-  return (
-    <FavoritesContext.Provider value={{
+  // Memoise the context value so consumers only re-render when favorites (or
+  // the derived lookups) actually change — not every time an ancestor provider
+  // re-renders. Behaviour is identical; this only removes needless re-renders.
+  const value = useMemo(
+    () => ({
       favoriteMatches,
       favoriteTeams,
       toggleFavoriteMatch,
       toggleFavoriteTeam,
       isFavoriteMatch,
-      isFavoriteTeam
-    }}>
+      isFavoriteTeam,
+    }),
+    [
+      favoriteMatches,
+      favoriteTeams,
+      toggleFavoriteMatch,
+      toggleFavoriteTeam,
+      isFavoriteMatch,
+      isFavoriteTeam,
+    ],
+  );
+
+  return (
+    <FavoritesContext.Provider value={value}>
       {children}
     </FavoritesContext.Provider>
   );

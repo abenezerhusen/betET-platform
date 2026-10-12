@@ -10,7 +10,7 @@
  * instantly (Deposit Synchronization requirement).
  */
 
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 
 import { resolveApiBaseUrl } from './apiHost';
 
@@ -38,26 +38,44 @@ export function connectWalletRealtime(
   // Tear down any previous connection (e.g. token rotated / user switched).
   disconnectWalletRealtime();
 
-  socket = io(resolveApiBaseUrl(), {
-    path: '/socket.io',
-    transports: ['websocket', 'polling'],
-    auth: { token: accessToken },
-    query: { token: accessToken, tenant: TENANT_ID },
-    reconnection: true,
-    reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 5000,
-  });
-
-  socket.on(WALLET_UPDATED, () => {
+  // `socket.io-client` is a sizeable dependency that is only ever needed once a
+  // user is authenticated, so load it on demand. This keeps it out of the
+  // initial bundle for logged-out visitors without changing behaviour: the
+  // socket still connects immediately for signed-in users — we only defer the
+  // code fetch itself. A cancellation guard makes an early disconnect (token
+  // rotation / logout before the import resolves) a no-op.
+  let cancelled = false;
+  void (async () => {
     try {
-      handlers.onWalletUpdated();
-    } catch {
-      /* ignore */
-    }
-  });
+      const { io } = await import('socket.io-client');
+      if (cancelled) return;
+      socket = io(resolveApiBaseUrl(), {
+        path: '/socket.io',
+        transports: ['websocket', 'polling'],
+        auth: { token: accessToken },
+        query: { token: accessToken, tenant: TENANT_ID },
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+      });
 
-  return disconnectWalletRealtime;
+      socket.on(WALLET_UPDATED, () => {
+        try {
+          handlers.onWalletUpdated();
+        } catch {
+          /* ignore */
+        }
+      });
+    } catch {
+      /* socket.io failed to load — balance still refreshes on focus/actions. */
+    }
+  })();
+
+  return () => {
+    cancelled = true;
+    disconnectWalletRealtime();
+  };
 }
 
 export function disconnectWalletRealtime(): void {

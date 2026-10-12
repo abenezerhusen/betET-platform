@@ -79,6 +79,8 @@ export default function LiveGamesPage() {
                   <img
                     src={game.thumbnail_url || "https://ext.same-assets.com/1203561035/2427311734.jpeg"}
                     alt={game.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <div
