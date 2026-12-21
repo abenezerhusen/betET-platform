@@ -435,6 +435,7 @@ export async function listEventsNeedingOdds(
        FROM sports_events
       WHERE tenant_id = $1
         AND metadata ? 'provider_event_id'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND status IN ('scheduled', 'live')
         AND (
           (status = 'live' AND (
@@ -498,6 +499,7 @@ export async function listLeagueKeysNeedingOdds(
        FROM sports_events
       WHERE tenant_id = $1
         AND metadata ? 'provider_sport_key'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND status IN ('scheduled', 'live')
         AND (
           (status = 'live' AND (
@@ -545,6 +547,7 @@ export async function listInPlayLeagueKeys(
        FROM sports_events
       WHERE tenant_id = $1
         AND metadata ? 'provider_sport_key'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND status IN ('scheduled', 'live')
         AND starts_at <= now()
         AND starts_at > now() - make_interval(hours => $2)`,
@@ -571,6 +574,7 @@ export async function listResultLeagueKeys(
        FROM sports_events
       WHERE tenant_id = $1
         AND metadata ? 'provider_sport_key'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND status IN ('scheduled', 'live')
         AND starts_at < now()
         AND starts_at > now() - make_interval(hours => $2)
@@ -633,6 +637,7 @@ export async function listEventsNeedingFullOdds(
       WHERE tenant_id = $1
         AND metadata ? 'provider_event_id'
         AND metadata ? 'provider_sport_key'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND status IN ('scheduled', 'live')
         AND starts_at > now() - interval '3 hours'
         AND starts_at < now() + make_interval(hours => $2)
@@ -674,6 +679,7 @@ export async function listLeagueEventsNeedingOdds(
        FROM sports_events
       WHERE tenant_id = $1
         AND metadata ? 'provider_event_id'
+        AND COALESCE(metadata->>'provider', 'odds_api') = 'odds_api'
         AND lower(league) = lower($6)
         AND status IN ('scheduled', 'live')
         AND (

@@ -46,9 +46,9 @@ const DEFAULT_TELEGRAM = "https://t.me/1birr_support";
 const DEFAULT_18_PLUS_TEXT = "18+ Only";
 
 export function Footer() {
-  // Start expanded on open/refresh so the footer content is visible by
-  // default. The user can collapse it with the toggle button.
-  const [isOpen, setIsOpen] = useState(true);
+  // Start COLLAPSED on open/refresh — the footer is closed by default and the
+  // user expands it with the toggle arrow when they want to see it.
+  const [isOpen, setIsOpen] = useState(false);
   // Admin-managed content (Settings → General). Static copy is the
   // fallback so the footer renders identically until the admin saves.
   const [cfg, setCfg] = useState<PublicGeneral | null>(null);

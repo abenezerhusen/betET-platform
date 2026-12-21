@@ -21,6 +21,7 @@ import { withTenantClient } from '../infrastructure/db/tenant-client';
 import { getConfig } from '../modules/sports/providers/provider.repository';
 import { resolveConfig } from '../modules/sports/providers/provider.config';
 import { runSync } from '../modules/sports/providers/sync.service';
+import { settleSportmonksResults } from '../modules/sports/sportmonks/sportmonks.results';
 
 const TICK_MS = 30 * 1000; // base scheduler tick
 /**
@@ -30,10 +31,12 @@ const TICK_MS = 30 * 1000; // base scheduler tick
  * still bounded by the shared hourly budget.
  */
 const RESULTS_INTERVAL_SECONDS = 5 * 60;
+/** SportMonks trial results/auto-settlement cadence (independent of odds_api). */
+const SPORTMONKS_RESULTS_INTERVAL_SECONDS = 3 * 60;
 let timer: NodeJS.Timeout | null = null;
 let running = false;
 
-type Phase = 'prematch' | 'live' | 'results';
+type Phase = 'prematch' | 'live' | 'results' | 'sportmonks_results';
 
 /** In-memory per-tenant/phase last-run epoch (ms). Reset on process restart. */
 const lastRun = new Map<string, number>();
@@ -56,6 +59,22 @@ async function listActiveTenantIds(): Promise<string[]> {
 }
 
 async function runForTenant(tenantId: string): Promise<void> {
+  // SportMonks trial results + guarded auto-settlement. Runs INDEPENDENTLY of
+  // the odds_api provider (its own config gate inside), so SportMonks bets
+  // settle even when odds_api is disabled. Cheap no-op for tenants without a
+  // SportMonks token.
+  if (due(tenantId, 'sportmonks_results', SPORTMONKS_RESULTS_INTERVAL_SECONDS)) {
+    markRun(tenantId, 'sportmonks_results');
+    try {
+      const r = await settleSportmonksResults(tenantId);
+      if (r.finalized || r.settled || r.cancelled) {
+        logger.info({ tenantId, ...r }, 'sportmonks: results cycle');
+      }
+    } catch (err) {
+      logger.error({ err, tenantId }, 'sportmonks: results cycle failed');
+    }
+  }
+
   const row = await withTenantClient({ tenantId }, (c) => getConfig(c, tenantId));
   const cfg = resolveConfig(row);
   if (!cfg.active) return; // not enabled / no key for this tenant

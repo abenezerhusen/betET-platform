@@ -336,6 +336,7 @@ async function resolveEventsWithPendingBets(
          FROM sports_events e
         WHERE e.tenant_id = $1
           AND e.metadata ? 'provider_event_id'
+          AND COALESCE(e.metadata->>'provider', 'odds_api') = 'odds_api'
           AND e.status IN ('scheduled', 'live')
           AND e.starts_at < now() - make_interval(hours => $2)
           AND (

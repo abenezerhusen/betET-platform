@@ -67,7 +67,8 @@ const DEFAULT_MAIN_NAV_ITEMS = [
   { name: "HOME", href: "/" },
   { name: "GAMES", href: "/games" },
   { name: "AVIATOR", href: "/games?play=aviator" },
-  { name: "JETX", href: "/games?play=jetx" },
+  // Golden Race (Virtual Sports) replaces JetX in the same nav position.
+  { name: "GOLDEN RACE", href: "/games?play=golden-race" },
   { name: "FAST KENO", href: "/games?play=fast-keno" },
   { name: "PROMOTIONS", href: "/promotions" },
 ];
@@ -95,6 +96,7 @@ function iconForNavLabel(label: string) {
   if (key.includes("home")) return Home;
   if (key.includes("game")) return Gamepad2;
   if (key.includes("aviator")) return Plane;
+  if (key.includes("golden")) return Trophy; // Golden Race → Virtual Sports icon
   if (key.includes("jetx")) return Zap;
   if (key.includes("keno")) return Hash;
   if (key.includes("promo")) return Gift;

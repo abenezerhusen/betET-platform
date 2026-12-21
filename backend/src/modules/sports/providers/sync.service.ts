@@ -369,6 +369,7 @@ export async function ensureEventOdds(
         status: string;
         starts_at: Date;
         synced_at: string | null;
+        provider: string | null;
       }>(
         `SELECT metadata->>'provider_event_id' AS pid,
                 metadata->>'provider_sport_key' AS sport_key,
@@ -377,7 +378,8 @@ export async function ensureEventOdds(
                 -- Use the FULL-board stamp (not the featured-only odds_synced_at
                 -- the league phase sets) so opening a match actually fetches its
                 -- secondary markets instead of being skipped as "fresh".
-                metadata->>'full_odds_synced_at' AS synced_at
+                metadata->>'full_odds_synced_at' AS synced_at,
+                metadata->>'provider' AS provider
            FROM sports_events
           WHERE id = $1 AND tenant_id = $2
           LIMIT 1`,
@@ -386,6 +388,12 @@ export async function ensureEventOdds(
     );
     const e = ev.rows[0];
     if (!e || !e.pid) return false;
+    // This on-demand pricer talks ONLY to the odds_api provider. Events sourced
+    // from a different provider (e.g. SportMonks trial fixtures) carry foreign
+    // ids, so firing an odds_api request for them hits a dead/slow endpoint and
+    // stalls the match-detail response. Skip them — their odds are ingested by
+    // their own path.
+    if (e.provider && e.provider !== 'odds_api') return false;
     // Only price events that can still be bet on.
     if (e.status !== 'scheduled' && e.status !== 'live') return false;
 

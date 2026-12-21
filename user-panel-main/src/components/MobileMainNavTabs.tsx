@@ -52,7 +52,8 @@ const primaryItems: NavItem[] = [
   { name: "HOME", href: "/", icon: HomeIcon },
   { name: "GAMES", href: "/games", icon: Gamepad2 },
   { name: "AVIATOR", href: "/games?play=aviator", icon: Plane },
-  { name: "JETX", href: "/games?play=jetx", icon: Zap },
+  // Golden Race (Virtual Sports) replaces JetX in the same position.
+  { name: "GOLDEN RACE", href: "/games?play=golden-race", icon: Trophy },
   { name: "KENO", href: "/games?play=fast-keno", icon: Hash },
 ];
 
@@ -72,6 +73,7 @@ function iconForNavLabel(label: string): NavItem["icon"] {
   if (key.includes("home")) return HomeIcon;
   if (key.includes("game")) return Gamepad2;
   if (key.includes("aviator")) return Plane;
+  if (key.includes("golden")) return Trophy; // Golden Race → Virtual Sports icon
   if (key.includes("jetx")) return Zap;
   if (key.includes("keno")) return Hash;
   if (key.includes("promo")) return Gift;

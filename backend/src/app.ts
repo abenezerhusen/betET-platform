@@ -40,6 +40,9 @@ import sportsbookBetsRoutes from './modules/bets/bets.routes';
 import internalGamesRoutes from './modules/games/internal-games.routes';
 import externalGamesRoutes from './modules/games/external-games.routes';
 import externalGamesWebhookRoutes from './modules/webhooks/external-games.webhook.routes';
+// Pascal Games (BetConstruct RGS) single-wallet endpoints (Authentication,
+// GetBalance, Withdraw, Deposit, WithdrawAndDeposit, Rollback).
+import betconstructWalletRoutes from './modules/games/betconstruct/betconstruct.routes';
 import embedRoutes from './modules/public/embed.routes';
 import swaggerSpec from './swagger';
 // Importing the payments barrel registers TelebirrP2PProvider (and any
@@ -191,6 +194,12 @@ export function createApp(): Express {
   // Section 15 — external provider webhooks. Mounted at the app root since
   // some providers don't allow /api/ paths in their callback configuration.
   app.use('/hooks', externalGamesWebhookRoutes);
+  // Pascal Games (BetConstruct RGS) wallet callbacks. RGS calls
+  // {BACKEND_URL}/hooks/betconstruct/<Method>. Mounted BEFORE the generic
+  // /hooks/:provider is a non-issue (that router only matches a single
+  // segment), but we mount the dedicated path explicitly so the two never
+  // collide.
+  app.use('/hooks/betconstruct', betconstructWalletRoutes);
   // Section 15 — outbound iframe public endpoint for white-label clients.
   app.use('/', embedRoutes);
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

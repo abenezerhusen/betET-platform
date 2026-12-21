@@ -54,6 +54,10 @@ import notificationsCenterRouter from './notifications-center/notifications-cent
 import bulkSmsRouter from './bulk-sms/bulk-sms.module';
 // Real odds/match data provider (Odds-API.io) admin control surface.
 import sportsProviderRouter from '../sports/providers/provider.routes';
+// SportMonks Football API — ISOLATED trial evaluation surface (read-only;
+// no background sync, no wallet/settlement writes). Does not affect the
+// live odds_api provider above.
+import sportmonksTrialRouter from '../sports/sportmonks/sportmonks.trial.routes';
 import * as swagger from '../../swagger/registry';
 
 const router = Router();
@@ -131,6 +135,8 @@ router.use('/bulk-sms', bulkSmsRouter);
 // `settings.sports_provider`. Config-only in mock mode; drives the background
 // sync when DATA_PROVIDER=odds_api. Never touches betting/wallet/auth.
 router.use('/sports-provider', sportsProviderRouter);
+// SportMonks trial evaluation — /api/admin/sportmonks-trial/* (read-only).
+router.use('/sportmonks-trial', sportmonksTrialRouter);
 router.use('/panel-reports', reportsPanelRouter);
 router.use('/configurations', settingsExtraRouter);
 router.use('/transactions', adminTransactionsRouter);

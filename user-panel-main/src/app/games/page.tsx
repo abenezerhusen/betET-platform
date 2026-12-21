@@ -17,6 +17,12 @@ import { refreshAccessToken } from "@/lib/api/client";
 import { useAuth } from "@/context/AuthContext";
 import { publicConfigApi } from "@/lib/api";
 import type { GameThumbnailOverride } from "@/lib/api/publicConfig";
+import {
+  GOLDEN_RACE,
+  goldenRaceLauncherUrl,
+  goldenRaceConfigured,
+  goldenRaceThumbnail,
+} from "@/lib/goldenRace";
 
 type ViewMode = "expanded" | "compact";
 
@@ -34,8 +40,8 @@ interface LobbyCard {
   provider: string;
   type: string;
   thumbnail_url: string;
-  /** internal | external | catalog (legacy /api/public/games row) */
-  source: "internal" | "external" | "catalog";
+  /** internal | external | catalog | golden_race (Single Lobby Launcher) */
+  source: "internal" | "external" | "catalog" | "golden_race";
   internalSlug?: string | null;
   externalProviderId?: string;
   catalogRow?: GameSummary;
@@ -54,6 +60,58 @@ function typeLabel(type: string): string {
 }
 
 const THUMB_FALLBACK = "/play-core-logo.png";
+
+// Games page is grouped into provider sections, shown in this exact order.
+// "1Birr Games" collects the internal engine games; the external BetConstruct
+// studios each surface as their own provider via /api/games/external/list.
+const INTERNAL_SECTION = "1Birr Games";
+const EXTERNAL_SECTION_ORDER = [
+  "Pascal Games",
+  "Kiss Games",
+  "POPK Games",
+  "CreedRoomz Games",
+];
+// Preferred ordering of the four 1Birr engine games within their section.
+const INTERNAL_ORDER = ["aviator", "fast-keno", "jetx", "multi-hot-5"];
+
+function internalRank(card: LobbyCard): number {
+  const key = (card.internalSlug ?? card.id).toLowerCase().replace(/\s+/g, "-");
+  const i = INTERNAL_ORDER.indexOf(key);
+  return i === -1 ? INTERNAL_ORDER.length : i;
+}
+
+function buildProviderSections(
+  cards: LobbyCard[],
+): Array<{ title: string; games: LobbyCard[] }> {
+  const groups = new Map<string, LobbyCard[]>();
+  for (const c of cards) {
+    const key = c.source === "internal" ? INTERNAL_SECTION : c.provider;
+    const arr = groups.get(key) ?? [];
+    arr.push(c);
+    groups.set(key, arr);
+  }
+  const internal = groups.get(INTERNAL_SECTION);
+  if (internal) internal.sort((a, b) => internalRank(a) - internalRank(b));
+
+  const ordered: Array<{ title: string; games: LobbyCard[] }> = [];
+  const used = new Set<string>();
+  const take = (title: string) => {
+    const games = groups.get(title);
+    if (games && games.length) {
+      ordered.push({ title, games });
+      used.add(title);
+    }
+  };
+  take(INTERNAL_SECTION);
+  for (const name of EXTERNAL_SECTION_ORDER) take(name);
+  // Any remaining providers (Golden Race, catalogue, future studios) keep their
+  // place after the required sections so no game is ever dropped.
+  for (const [name, games] of groups) {
+    if (used.has(name) || !games.length) continue;
+    ordered.push({ title: name, games });
+  }
+  return ordered;
+}
 
 // Swap any thumbnail that fails to load (404 / broken provider URL) for the
 // PlayCore logo so the lobby never shows the browser's broken-image icon.
@@ -169,7 +227,24 @@ export default function GamesPage() {
 
       const merged: LobbyCard[] = [];
 
+      // Golden Race (Virtual Sports) — a dedicated provider lobby entry that
+      // opens the official Single Lobby Launcher. Listed first so it's easy to
+      // find alongside the other providers.
+      merged.push({
+        key: "golden-race",
+        id: GOLDEN_RACE.id,
+        name: GOLDEN_RACE.name,
+        provider: GOLDEN_RACE.provider,
+        type: GOLDEN_RACE.type,
+        thumbnail_url: goldenRaceThumbnail(),
+        source: "golden_race",
+        internalSlug: GOLDEN_RACE.slug,
+      });
+
       for (const g of lobby.all_games ?? []) {
+        // 1Birr engine games (Aviator, Fast Keno, JetX, Multi Hot 5) are all
+        // listed under the "1Birr Games" section.
+        const slug = g.slug ?? g.id;
         merged.push({
           key: `internal-${g.id}`,
           id: g.id,
@@ -178,7 +253,7 @@ export default function GamesPage() {
           type: g.game_type ?? "casino",
           thumbnail_url: g.thumbnail_url ?? "/play-core-logo.png",
           source: "internal",
-          internalSlug: g.slug ?? g.id,
+          internalSlug: slug,
         });
       }
 
@@ -253,6 +328,11 @@ export default function GamesPage() {
       ? cardsWithOverrides
       : cardsWithOverrides.filter((g) => g.type === selectedCategory);
 
+  // Group the (already search/category-filtered) games into provider sections,
+  // rendered in the required order: 1Birr, Pascal, Kiss, POPK, CreedRoomz, then
+  // any remaining providers (Golden Race, catalogue) so nothing is dropped.
+  const sections = buildProviderSections(filteredGames);
+
   const gridClass =
     viewMode === "expanded"
       ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
@@ -264,6 +344,25 @@ export default function GamesPage() {
     // users are redirected to the login dialog instead.
     if (authReady && !isAuthenticated) {
       window.dispatchEvent(new Event("1birr:open-login"));
+      return;
+    }
+    if (game.source === "golden_race") {
+      // Open the OFFICIAL Golden Race Single Lobby Launcher. We never fabricate
+      // the URL — it comes from NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL (the value
+      // Golden Race provides). Until it's configured, tell the operator rather
+      // than loading a made-up URL.
+      if (!goldenRaceConfigured()) {
+        window.alert(
+          "Golden Race launcher is not configured yet. Set NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL to the official Single Lobby Launcher URL."
+        );
+        return;
+      }
+      setExternalLaunch({
+        sessionId: "",
+        launchUrl: goldenRaceLauncherUrl(),
+        name: GOLDEN_RACE.name,
+        provider: GOLDEN_RACE.provider,
+      });
       return;
     }
     if (game.source === "internal") {
@@ -530,31 +629,47 @@ export default function GamesPage() {
               </div>
             </div>
 
-            <div className={gridClass}>
-              {filteredGames.map((game) =>
-                viewMode === "expanded" ? (
-                  <ExpandedGameCard
-                    key={game.key}
-                    game={game}
-                    // Tapping the thumbnail launches the game directly (same
-                    // auth/wallet/iframe flow as the Play button) — no
-                    // intermediate "Play (real)" detail screen.
-                    onOpen={() => void openRealPlay(game)}
-                    onPlayReal={() => void openRealPlay(game)}
-                  />
-                ) : (
-                  <CompactGameCard
-                    key={game.key}
-                    game={game}
-                    // Tapping the thumbnail launches the game directly (same
-                    // auth/wallet/iframe flow as the Play button) — no
-                    // intermediate "Play (real)" detail screen.
-                    onOpen={() => void openRealPlay(game)}
-                    onPlayReal={() => void openRealPlay(game)}
-                  />
-                ),
-              )}
-            </div>
+            {sections.length === 0 ? (
+              !loading && (
+                <div className="py-10 text-center text-sm text-gray-400">
+                  No games found.
+                </div>
+              )
+            ) : (
+              <div className="space-y-8">
+                {sections.map((section) => (
+                  <section key={section.title}>
+                    <h2 className="text-lg font-bold text-white mb-3 flex items-baseline gap-2">
+                      {section.title}
+                      <span className="text-xs font-medium text-gray-400">
+                        {section.games.length}
+                      </span>
+                    </h2>
+                    <div className={gridClass}>
+                      {section.games.map((game) =>
+                        viewMode === "expanded" ? (
+                          <ExpandedGameCard
+                            key={game.key}
+                            game={game}
+                            // Tapping the thumbnail launches the game directly
+                            // (same auth/wallet/iframe flow as the Play button).
+                            onOpen={() => void openRealPlay(game)}
+                            onPlayReal={() => void openRealPlay(game)}
+                          />
+                        ) : (
+                          <CompactGameCard
+                            key={game.key}
+                            game={game}
+                            onOpen={() => void openRealPlay(game)}
+                            onPlayReal={() => void openRealPlay(game)}
+                          />
+                        ),
+                      )}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="p-4">
@@ -662,6 +777,7 @@ function ExpandedGameCard({ game, onOpen, onPlayReal }: GameCardProps) {
   const playable =
     game.source === "internal" ||
     game.source === "external" ||
+    game.source === "golden_race" ||
     Boolean(game.catalogRow?.is_iframe && game.catalogRow?.iframe_url);
   return (
     <div
@@ -731,6 +847,7 @@ function CompactGameCard({ game, onOpen, onPlayReal }: GameCardProps) {
   const playable =
     game.source === "internal" ||
     game.source === "external" ||
+    game.source === "golden_race" ||
     Boolean(game.catalogRow?.is_iframe && game.catalogRow?.iframe_url);
   return (
     <div

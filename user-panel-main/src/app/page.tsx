@@ -368,7 +368,7 @@ function HomePageInner() {
   useEffect(() => {
     let cancelled = false;
     sportsApi
-      .listSportsMatches({ status: "upcoming", limit: 50 })
+      .listSportsMatches({ status: "upcoming", limit: 50 }, 10_000)
       .then((res) => {
         if (cancelled) return;
         setMatches((res.items ?? []).map(backendMatchToHome));
@@ -486,11 +486,11 @@ function HomePageInner() {
       // Pull both upcoming and any in-play fixtures for the league.
       const [up, live] = await Promise.all([
         sportsApi
-          .listSportsMatches({ league: fullLeagueName, status: "upcoming", limit: 100 })
+          .listSportsMatches({ league: fullLeagueName, status: "upcoming", limit: 100 }, 10_000)
           .then((r) => r.items ?? [])
           .catch(() => []),
         sportsApi
-          .listSportsMatches({ league: fullLeagueName, status: "live", limit: 50 })
+          .listSportsMatches({ league: fullLeagueName, status: "live", limit: 50 }, 5_000)
           .then((r) => r.items ?? [])
           .catch(() => []),
       ]);
@@ -545,11 +545,11 @@ function HomePageInner() {
     try {
       const [up, live] = await Promise.all([
         sportsApi
-          .listSportsMatches({ league: fullLeagueName, status: "upcoming", limit: 100 })
+          .listSportsMatches({ league: fullLeagueName, status: "upcoming", limit: 100 }, 10_000)
           .then((r) => r.items ?? [])
           .catch(() => []),
         sportsApi
-          .listSportsMatches({ league: fullLeagueName, status: "live", limit: 50 })
+          .listSportsMatches({ league: fullLeagueName, status: "live", limit: 50 }, 5_000)
           .then((r) => r.items ?? [])
           .catch(() => []),
       ]);

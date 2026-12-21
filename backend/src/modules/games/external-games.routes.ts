@@ -26,6 +26,8 @@ import { openSecret } from '../../infrastructure/crypto/secret-cipher';
 import { env } from '../../config/env';
 import { logger } from '../../infrastructure/logger';
 import { tryAudit } from '../audit/audit.service';
+import { isBcConfig } from './betconstruct/betconstruct.config';
+import { buildBcLaunchUrl } from './betconstruct/betconstruct.launch';
 
 const router = Router();
 
@@ -74,9 +76,10 @@ router.post(
         callback_url: string | null;
         sandbox: boolean;
         status: 'Active' | 'Paused';
+        config: Record<string, unknown> | null;
       }>(
         `SELECT id, name, base_url, auth_method, encrypted_secret,
-                callback_url, sandbox, status
+                callback_url, sandbox, status, config
            FROM external_game_providers
           WHERE id = $1 AND status = 'Active'`,
         [body.provider_id]
@@ -90,6 +93,57 @@ router.post(
         [provider.id, body.game_id]
       );
       if (!allowed.rows[0]) throw new ForbiddenError('Game not available');
+
+      // ---- Pascal Games (BetConstruct) branch --------------------------------
+      // BetConstruct does NOT expose an upstream /launch call: we build the
+      // RGS authorization.php URL ourselves with a one-time token, store the
+      // session, and RGS then calls our /Authentication with that token. All
+      // other providers keep the generic upstream flow below untouched.
+      if (isBcConfig(provider.config)) {
+        const launchToken = crypto.randomBytes(24).toString('hex');
+        const deviceTypeId = /mobile|android|iphone|ipad/i.test(req.header('user-agent') ?? '')
+          ? 2
+          : 1;
+        const launchUrl = buildBcLaunchUrl(provider.config, {
+          gameId: body.game_id,
+          token: launchToken,
+          language: body.language,
+          deviceTypeId,
+          openType: 'real',
+          exitUrl: `${env.FRONTEND_URL}/games`,
+        });
+        const session = await client.query<{ id: string }>(
+          `INSERT INTO external_game_sessions
+             (tenant_id, user_id, provider_id, game_id, session_token,
+              launch_url, status, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 'active', now() + interval '1 hour')
+           RETURNING id`,
+          [tenantId, req.user!.id, provider.id, body.game_id, launchToken, launchUrl]
+        );
+        void tryAudit(
+          {
+            tenantId,
+            actorId: req.user!.id,
+            actorType: 'user',
+            action: 'external_game.launch',
+            resource: 'external_game_sessions',
+            resourceId: session.rows[0].id,
+            payload: { provider: provider.name, game_id: body.game_id, kind: 'betconstruct' },
+            ip: req.ip ?? null,
+            userAgent: req.header('user-agent') ?? null,
+            status: 'success',
+          },
+          { bypassRls: true }
+        );
+        return {
+          session_id: session.rows[0].id,
+          session_token: launchToken,
+          launch_url: launchUrl,
+          provider: { id: provider.id, name: provider.name },
+          game_id: body.game_id,
+        };
+      }
+      // ------------------------------------------------------------------------
 
       const sessionToken = crypto.randomBytes(32).toString('hex');
       const callback =

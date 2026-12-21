@@ -58,22 +58,32 @@ export interface SportsMatchDetail {
   markets: SportsMarket[];
 }
 
-export function listSportsMatches(params?: {
-  type?: 'express';
-  sort?: 'popularity';
-  /** 'upcoming' is a spec alias for 'scheduled' — backend accepts both. */
-  status?: 'scheduled' | 'upcoming' | 'live' | 'completed';
-  is_featured?: boolean;
-  sport?: string;
-  league?: string;
-  page?: number;
-  limit?: number;
-}) {
+export function listSportsMatches(
+  params?: {
+    type?: 'express';
+    sort?: 'popularity';
+    /** 'upcoming' is a spec alias for 'scheduled' — backend accepts both. */
+    status?: 'scheduled' | 'upcoming' | 'live' | 'completed';
+    is_featured?: boolean;
+    sport?: string;
+    league?: string;
+    page?: number;
+    limit?: number;
+  },
+  /**
+   * Optional short in-memory cache (ms). Used for league-board navigation so
+   * flicking between/back to leagues is instant instead of re-fetching the
+   * same list. Keep it small (odds are slow-moving but not static); placement
+   * is re-validated server-side, so a few seconds of cache is safe.
+   */
+  cacheTtl?: number,
+) {
   return apiRequest<{ items: SportsMatchRow[]; total: number; page: number; limit: number }>(
     '/api/sports/matches',
     {
       method: 'GET',
       query: params as Record<string, string | number | boolean | undefined>,
+      cacheTtl,
     }
   );
 }

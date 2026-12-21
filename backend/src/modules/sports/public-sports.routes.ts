@@ -7,6 +7,7 @@ import * as swagger from '../../swagger/registry';
 import { env } from '../../config/env';
 import { ensureEventOdds, ensureLeagueOdds } from './providers/sync.service';
 import { resolveLeagueName } from './providers/leagues-catalog';
+import { isSportmonksBoardOnly } from './sportmonks/sportmonks.config';
 
 const router = Router();
 
@@ -119,11 +120,12 @@ router.get(
         filters.push(`lower(ev.league) = lower($${i++})`);
         values.push(leagueFilter);
       }
-      // Only surface fixtures that carry REAL odds from the provider. The
-      // 100 req/hr provider budget can price a subset of the imported
-      // events at a time, so unpriced fixtures are hidden entirely rather
-      // than shown with mock/placeholder prices. Every match the user sees
-      // therefore has live, provider-sourced 1x2 odds — no fabricated data.
+      // Only surface fixtures that carry REAL 1x2 odds. Every match the user
+      // sees therefore has live, provider-sourced prices — no fabricated data
+      // and no "—" placeholder rows. This applies uniformly to every provider
+      // (odds_api AND the SportMonks trial fixtures): a SportMonks match shows
+      // once its odds have been ingested, and stays hidden until then — exactly
+      // like an un-priced odds_api fixture.
       filters.push(`EXISTS (
         SELECT 1 FROM sports_markets m
           JOIN sports_selections s ON s.market_id = m.id
@@ -134,6 +136,12 @@ router.get(
       // Real-data mode: exclude any non-provider (seed/mock) fixtures.
       if (PROVIDER_ONLY) {
         filters.push(`ev.metadata ? 'provider_event_id'`);
+      }
+      // SportMonks trial: when the tenant opted into a SportMonks-only board,
+      // show ONLY SportMonks fixtures (hide the odds_api + seed feeds) so the
+      // trial evaluates SportMonks data in isolation. Off by default → no change.
+      if (await isSportmonksBoardOnly(client, tenantId)) {
+        filters.push(`ev.metadata->>'provider' = 'sportmonks'`);
       }
       const where = `WHERE ${filters.join(' AND ')}`;
       const total = await client.query<{ count: string }>(
