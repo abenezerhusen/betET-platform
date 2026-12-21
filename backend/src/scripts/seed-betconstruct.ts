@@ -88,8 +88,21 @@ async function main() {
     if (process.env.BC_ALL_TENANTS === 'true') {
       const t = await client.query<{ id: string }>(`SELECT id FROM tenants`);
       tenantIds = t.rows.map((r) => r.id);
+    } else if ((process.env.BC_TENANT ?? '').trim()) {
+      tenantIds = [(process.env.BC_TENANT as string).trim()];
     } else {
-      tenantIds = [(process.env.BC_TENANT ?? DEFAULT_TENANT).trim()];
+      // Auto-detect: the known default tenant if present, else the only tenant,
+      // else ask for BC_TENANT. Avoids hardcoding a tenant id that may not exist
+      // in this database (e.g. production has its own tenant UUID).
+      const t = await client.query<{ id: string }>(`SELECT id FROM tenants`);
+      if (t.rows.length === 0) {
+        throw new Error('No tenants exist in this database — run the base seed first.');
+      }
+      const def = t.rows.find((r) => r.id === DEFAULT_TENANT);
+      if (def) tenantIds = [def.id];
+      else if (t.rows.length === 1) tenantIds = [t.rows[0].id];
+      else throw new Error(`Multiple tenants found; set BC_TENANT to one of: ${t.rows.map((r) => r.id).join(', ')}`);
+      console.log(`Auto-selected tenant ${tenantIds[0]} (set BC_TENANT to override).`);
     }
     for (const tenantId of tenantIds) {
       const id = await registerForTenant(client, tenantId, partnerId, sealed, config);

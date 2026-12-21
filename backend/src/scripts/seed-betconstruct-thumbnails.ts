@@ -40,10 +40,12 @@ async function main() {
     // Every BetConstruct studio provider (pascal-games, kiss-gaming, popok-gaming,
     // creedroomz) — they share the Get Games dump, so one fetch enriches all.
     const providerQ = await client.query<{ id: string; tenant_id: string; config: BcProviderConfig; encrypted_secret: string }>(
-      process.env.BC_GAMES_ALL_TENANTS === 'true'
+      // Default = every tenant that has a BetConstruct provider (production is
+      // single-tenant, so no UUID needed). BC_GAMES_TENANT narrows to one.
+      !(process.env.BC_GAMES_TENANT ?? '').trim()
         ? `SELECT id, tenant_id, config, encrypted_secret FROM external_game_providers WHERE config->>'kind' = 'betconstruct'`
         : `SELECT id, tenant_id, config, encrypted_secret FROM external_game_providers WHERE config->>'kind' = 'betconstruct' AND tenant_id = $1`,
-      process.env.BC_GAMES_ALL_TENANTS === 'true' ? [] : [(process.env.BC_GAMES_TENANT ?? DEFAULT_TENANT).trim()]
+      !(process.env.BC_GAMES_TENANT ?? '').trim() ? [] : [(process.env.BC_GAMES_TENANT as string).trim()]
     );
     if (providerQ.rows.length === 0) throw new Error('No BetConstruct providers found.');
 

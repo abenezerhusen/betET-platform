@@ -454,12 +454,15 @@ async function main() {
       encrypted_secret: string;
       config: Record<string, unknown>;
     }>(
-      process.env.BC_GAMES_ALL_TENANTS === 'true'
+      // Default = every tenant that has pascal-games (production is single-tenant,
+      // so this "just works" without needing the tenant UUID). A specific
+      // BC_GAMES_TENANT narrows to one.
+      !(process.env.BC_GAMES_TENANT ?? '').trim()
         ? `SELECT tenant_id, base_url, encrypted_secret, config FROM external_game_providers WHERE slug = 'pascal-games'`
         : `SELECT tenant_id, base_url, encrypted_secret, config FROM external_game_providers WHERE slug = 'pascal-games' AND tenant_id = $1`,
-      process.env.BC_GAMES_ALL_TENANTS === 'true'
+      !(process.env.BC_GAMES_TENANT ?? '').trim()
         ? []
-        : [(process.env.BC_GAMES_TENANT ?? DEFAULT_TENANT).trim()]
+        : [(process.env.BC_GAMES_TENANT as string).trim()]
     );
     if (tmplQ.rows.length === 0) {
       throw new Error('pascal-games provider not found — run seed-betconstruct.ts first.');
