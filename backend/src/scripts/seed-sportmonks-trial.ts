@@ -9,7 +9,8 @@
  *     npx tsx src/scripts/seed-sportmonks-trial.ts
  *
  * Optional: SM_TENANT (tenant UUID, defaults to the platform default tenant),
- *           SM_BASE (base URL, defaults to the Football v3 base).
+ *           SM_BASE (base URL, defaults to the Football v3 base),
+ *           SM_BOARD_ONLY=true  make the public board show ONLY SportMonks fixtures.
  */
 
 import { withTenantClient } from '../infrastructure/db/tenant-client';
@@ -28,8 +29,9 @@ async function main() {
     process.exit(1);
   }
 
+  const boardOnly = process.env.SM_BOARD_ONLY === 'true' ? true : undefined;
   await withTenantClient({ tenantId, bypassRls: true }, async (client) => {
-    await saveSportmonksConfig(client, tenantId, { enabled: true, baseUrl, apiToken: token });
+    await saveSportmonksConfig(client, tenantId, { enabled: true, baseUrl, apiToken: token, boardOnly });
     const masked = await presentSportmonksConfig(client, tenantId);
     console.log('SportMonks trial config saved for tenant', tenantId);
     console.log(JSON.stringify(masked, null, 2));
