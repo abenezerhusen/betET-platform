@@ -197,15 +197,17 @@ export async function authenticate(
   const playerId = await getOrCreatePlayerId(client, session.tenant_id, session.user_id);
   const balance = (await readBalance(client, session.user_id)) ?? 0;
 
-  // Mint a NEW session token and bind it to this session row for the lifetime
-  // of play. The one-time launch token is consumed (replaced).
-  const sessionToken = (await import('node:crypto')).randomBytes(24).toString('hex');
+  // Keep the incoming token valid and return it unchanged. RGS (and the Test
+  // Wallet tool) call Authentication repeatedly with the same token before
+  // GetBalance/Withdraw/Deposit/Rollback, so the token must stay stable for the
+  // lifetime of play — we must NOT rotate it here. We only (re)activate the
+  // session and extend its expiry.
   await client.query(
     `UPDATE external_game_sessions
-        SET session_token = $2, status = 'active',
+        SET status = 'active',
             expires_at = now() + interval '24 hours'
       WHERE id = $1`,
-    [session.id, sessionToken]
+    [session.id]
   );
 
   return bcOk({
@@ -213,7 +215,7 @@ export async function authenticate(
     Name: `Player ${playerId}`,
     NickName: `p${playerId}`,
     UserName: `p${playerId}`,
-    Token: sessionToken,
+    Token: launchToken,
     TotalBalance: balance,
     Gender: true,
     Currency: 'ETB',
@@ -294,7 +296,9 @@ export async function withdraw(
   if (num(ctx.body.BonusDefId) !== null) return bcError(BcError.INVALID_BONUS_DEF_ID);
 
   const amount = num(ctx.body.WithdrawAmount);
-  if (amount === null || amount <= 0) return bcError(BcError.WRONG_TRANSACTION_AMOUNT);
+  // Zero is a valid no-op (spec Withdraw "Zero amount" → no error, balance
+  // unchanged). Only a missing or negative amount is a WRONG_TRANSACTION_AMOUNT.
+  if (amount === null || amount < 0) return bcError(BcError.WRONG_TRANSACTION_AMOUNT);
 
   const rgsTxnId = ctx.rawToken('RGSTransactionId');
   if (!rgsTxnId) return bcError(BcError.WRONG_TRANSACTION_AMOUNT);
@@ -556,6 +560,14 @@ export async function rollback(
   const token = String(ctx.body.Token ?? '');
   const session = token ? await findSessionByToken(client, token) : null;
   if (!session) return bcError(BcError.INVALID_TOKEN);
+
+  // Validate PlayerId against the token's player (spec Rollback "Wrong PlayerId"
+  // → ErrorId 8), consistent with the other money methods.
+  const bodyPlayerId = num(ctx.body.PlayerId);
+  const mapPlayerId = await getOrCreatePlayerId(client, session.tenant_id, session.user_id);
+  if (bodyPlayerId === null || bodyPlayerId !== mapPlayerId) {
+    return bcError(BcError.WRONG_PLAYER_ID);
+  }
 
   const rgsTxnId = ctx.rawToken('RGSTransactionId');
   if (!rgsTxnId) return bcError(BcError.TRANSACTION_NOT_FOUND);
