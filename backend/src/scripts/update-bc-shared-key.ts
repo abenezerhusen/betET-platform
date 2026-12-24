@@ -41,10 +41,16 @@ async function main(): Promise<void> {
 
   const hashed = process.env.BC_VERIFY_HASHED ?? DEFAULT_HASHED;
   const expected = (process.env.BC_VERIFY_PUBKEY ?? DEFAULT_PUBKEY).toLowerCase();
+  const force = process.env.BC_FORCE === 'true';
 
   // 1) Verify the pasted key reproduces BetConstruct's own PublicKey.
+  //    BC_FORCE=true skips this when there is no matching tool sample (e.g. a
+  //    production key verified only by the live Authentication test).
   const computed = sha256Hex(hashed + newKey);
-  if (computed !== expected) {
+  if (force && computed !== expected) {
+    console.log('⚠️  BC_FORCE=true — sealing WITHOUT a matching tool sample.');
+    console.log('   The key was NOT cross-checked; confirm it with a live Authentication call.');
+  } else if (computed !== expected) {
     console.error('\n❌ The Shared Key you pasted does NOT match BetConstruct.');
     console.error('   Expected PublicKey :', expected);
     console.error('   Got with your key  :', computed);
