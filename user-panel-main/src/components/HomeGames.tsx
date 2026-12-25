@@ -25,7 +25,6 @@ import type {
   GameThumbnailOverride,
   PopularGameEntry,
 } from "@/lib/api/publicConfig";
-import { GOLDEN_RACE, GOLDEN_RACE_PLAY_KEY, goldenRaceThumbnail } from "@/lib/goldenRace";
 
 /** Hide JetX from user-facing listings (backend data/history is untouched). */
 function isJetx(name: string, slug?: string | null): boolean {
@@ -33,17 +32,6 @@ function isJetx(name: string, slug?: string | null): boolean {
   const s = (slug || "").toLowerCase();
   return n === "jetx" || s === "jetx";
 }
-
-/** Synthetic Golden Race lobby entry (opens the Single Lobby Launcher). */
-const GOLDEN_RACE_ITEM: HomeGameItem = {
-  id: GOLDEN_RACE.id,
-  name: GOLDEN_RACE.name,
-  provider: GOLDEN_RACE.provider,
-  type: GOLDEN_RACE.type,
-  thumbnail_url: goldenRaceThumbnail(),
-  playKey: GOLDEN_RACE_PLAY_KEY,
-  internalSlug: GOLDEN_RACE.slug,
-};
 
 const THUMB_FALLBACK = "/play-core-logo.png";
 
@@ -104,9 +92,6 @@ export function useHomeGames(): {
         seen.add(key);
         merged.push(g);
       };
-
-      // Golden Race shows first in the game rail (Virtual Sports highlight).
-      pushUnique({ ...GOLDEN_RACE_ITEM });
 
       for (const g of lobby.all_games ?? []) {
         const slug = g.slug ?? g.id;
