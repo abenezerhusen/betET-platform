@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play } from "lucide-react";
+import { Play, ArrowRight } from "lucide-react";
 import * as gamesApi from "@/lib/api/games";
 import { publicConfigApi } from "@/lib/api";
 import type {
@@ -39,7 +39,7 @@ const THUMB_FALLBACK = "/play-core-logo.png";
  *  lives on the Games page). */
 const STRIP_MAX = 24;
 /** How many games the Popular Games grid shows. */
-const POPULAR_MAX = 10;
+const POPULAR_MAX = 15;
 
 export interface HomeGameItem {
   id: string;
@@ -188,6 +188,23 @@ function playHref(g: HomeGameItem): string {
   return `/games?play=${encodeURIComponent(g.playKey)}`;
 }
 
+/** "SEE ALL" link shown on each home game section header → opens the full
+ *  Games catalogue page. */
+function SeeAllButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      onClick={() => router.push("/games")}
+      aria-label="See all games"
+      className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full shrink-0 transition-opacity hover:opacity-80"
+      style={{ color: "var(--mezzo-accent-green)", border: "1px solid var(--mezzo-accent-green)" }}
+    >
+      SEE ALL <ArrowRight className="w-3.5 h-3.5" />
+    </button>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Horizontal rail (replaces the old Upcoming / Top-Leagues tab toggle)        */
 /* -------------------------------------------------------------------------- */
@@ -206,7 +223,11 @@ export function HomeGamesStrip({
       className="border-b"
       style={{ background: "var(--mezzo-bg-secondary)", borderColor: "var(--mezzo-border)" }}
     >
-      <div className="flex gap-2.5 px-3 py-3 overflow-x-auto hide-scrollbar">
+      <div className="flex items-center justify-between px-3 pt-3">
+        <h2 className="text-sm sm:text-base font-bold text-white">Games</h2>
+        <SeeAllButton />
+      </div>
+      <div className="flex gap-2.5 px-3 pt-2 pb-3 overflow-x-auto hide-scrollbar">
         {loading && games.length === 0
           ? Array.from({ length: 8 }).map((_, i) => (
               <div
@@ -267,7 +288,10 @@ export function HomePopularGames({
   if (!loading && popular.length === 0) return null;
   return (
     <div className="px-3 sm:px-4 py-4">
-      <h2 className="text-sm sm:text-base font-bold mb-3 text-white">Popular Games</h2>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm sm:text-base font-bold text-white">Popular Games</h2>
+        <SeeAllButton />
+      </div>
       {/* Mobile: 3 across • Desktop: 5 across — 10 games wrap responsively. */}
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3">
         {loading && popular.length === 0
