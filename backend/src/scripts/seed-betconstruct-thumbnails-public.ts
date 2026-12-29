@@ -1,12 +1,15 @@
 /**
- * Fill BetConstruct game thumbnails from BetConstruct's PUBLIC getGames endpoint
- * (https://www.cmsbetconstruct.com/casino/getGames). No RAuth key or custom
- * hostname (cms.1birr.bet) needed — this is the path BetConstruct pointed us to.
+ * Fill BetConstruct game thumbnails from the getGames endpoint on our
+ * provisioned CMS hostname (https://go-cms.1birr.bet/casino/getGames). Unlike
+ * the public www.cmsbetconstruct.com endpoint, go-cms serves our FULL catalogue
+ * — including CreedRoomz (live casino: provider codes VIVC + VGS) — so every
+ * provider's games get images from here. (go-cms is CNAME'd to BetConstruct's
+ * CMS and secured with the Let's Encrypt cert we provided; it went live
+ * 2026-12-30.)
  *
  * It maps each game's `extearnal_game_id` (our launch id) to its `icon_3`
  * thumbnail URL and UPDATEs ONLY already-registered games (never inserts or
- * enables anything). CreedRoomz (live casino) is NOT served by this endpoint,
- * so only slots (Pascal/Kiss/POPOK) get images from here.
+ * enables anything).
  *
  * The endpoint caps every response at 100 rows and ignores pagination params,
  * so we union provider + provider×category slices to pull the full catalogue.
@@ -15,21 +18,27 @@
  *   npx tsx src/scripts/seed-betconstruct-thumbnails-public.ts
  *
  * Env (optional):
- *   BC_THUMB_PARTNER_ID  partner_id to query (default 18779559 — the catalogue
- *                        is shared across partners; icons are the same)
- *   BC_THUMB_PROVIDERS   provider codes, comma list (default PPG,PCG,OPS)
+ *   BC_THUMB_HOST        getGames host base (default https://go-cms.1birr.bet).
+ *                        Set to https://www.cmsbetconstruct.com for the public
+ *                        endpoint (slots only, no CreedRoomz).
+ *   BC_THUMB_PARTNER_ID  partner_id to query (default 18779560 — production)
+ *   BC_THUMB_PROVIDERS   provider codes, comma list
+ *                        (default PPG,PCG,OPS,VIVC,VGS,KVG,POP,CLC —
+ *                         PPG=POPOK, PCG=Pascal, OPS=Kiss, VIVC+VGS=CreedRoomz,
+ *                         KVG=Kiss Virtual, POP/CLC=misc)
  *   BC_UPDATE_NAMES=true also refresh each game's name from the API
  *   BC_THUMB_DRYRUN=true report only, write nothing
  */
 import { execFileSync } from 'node:child_process';
 import { withTenantClient } from '../infrastructure/db/tenant-client';
 
-const PARTNER = (process.env.BC_THUMB_PARTNER_ID ?? '18779559').trim();
-const PROVIDERS = (process.env.BC_THUMB_PROVIDERS ?? 'PPG,PCG,OPS')
+const HOST = (process.env.BC_THUMB_HOST ?? 'https://go-cms.1birr.bet').trim().replace(/\/+$/, '');
+const PARTNER = (process.env.BC_THUMB_PARTNER_ID ?? '18779560').trim();
+const PROVIDERS = (process.env.BC_THUMB_PROVIDERS ?? 'PPG,PCG,OPS,VIVC,VGS,KVG,POP,CLC')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const UPDATE_NAMES = process.env.BC_UPDATE_NAMES === 'true';
 const DRY = process.env.BC_THUMB_DRYRUN === 'true';
-const BASE = `https://www.cmsbetconstruct.com/casino/getGames?partner_id=${PARTNER}`;
+const BASE = `${HOST}/casino/getGames?partner_id=${PARTNER}`;
 
 interface ApiGame {
   extearnal_game_id?: string | number;
@@ -129,7 +138,10 @@ async function main(): Promise<void> {
         : ` Updated ${stats.thumbs} thumbnail(s)` +
           (UPDATE_NAMES ? ` and ${stats.names} name(s).` : '.'))
   );
-  console.log('Note: CreedRoomz (live casino) is not served by this endpoint, so its games keep the placeholder.');
+  console.log(
+    `Host ${HOST} — providers queried: ${PROVIDERS.join(', ')} ` +
+      '(includes CreedRoomz VIVC+VGS when using go-cms).'
+  );
 }
 
 main()
