@@ -37,9 +37,9 @@ type TimeFilter = "today" | "tomorrow" | "week" | "calendar";
 const normKey = (s: string | null | undefined): string =>
   (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-// Special league-filter sentinels.
-const LEAGUE_ALL = "";
-const LEAGUE_TOP = "__top__";
+// Home league filter: "all" shows every league for the sport, "top" shows only
+// the curated major leagues. A specific league name narrows the board further.
+type LeagueMode = "all" | "top";
 
 /**
  * Parse a match's `date` (DD/MM) + `time` (HH:MM) into a real Date.
@@ -329,16 +329,19 @@ function HomePageInner() {
   // feed is meant to show matches happening today by default.
   const [upcomingFilter, setUpcomingFilter] = useState<TimeFilter>("week");
   const [upcomingCalendar, setUpcomingCalendar] = useState<string>("");
-  // Home sports-nav filter: which league is active on the board for the
-  // currently selected sport ("" = All Leagues, "__top__" = Top Leagues,
-  // otherwise a full "Country - League" name). Plus a small inline search.
-  const [leagueFilter, setLeagueFilter] = useState<string>(LEAGUE_ALL);
+  // Home sports-nav league filter. `leagueMode` picks which chip list shows
+  // (all leagues vs curated top leagues) and the board's base scope;
+  // `activeLeague` is a specific league selected from the chips ("" = none).
+  // Plus a small inline search.
+  const [leagueMode, setLeagueMode] = useState<LeagueMode>("all");
+  const [activeLeague, setActiveLeague] = useState<string>("");
   const [search, setSearch] = useState<string>("");
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   // Switching sports from the home nav resets the league filter + search.
   const selectHomeSport = (s: Sport) => {
     setSelectedSport(s);
-    setLeagueFilter(LEAGUE_ALL);
+    setLeagueMode("all");
+    setActiveLeague("");
     setSearch("");
   };
   // "Top Leagues" definition — the SAME source the left sidebar uses: the
@@ -388,7 +391,7 @@ function HomePageInner() {
   // filter view starts fresh.
   useEffect(() => {
     setUpcomingVisible(HOME_PAGE_SIZE);
-  }, [upcomingFilter, upcomingCalendar, selectedSport, leagueFilter, search]);
+  }, [upcomingFilter, upcomingCalendar, selectedSport, leagueMode, activeLeague, search]);
 
   // Fetch upcoming matches from the backend (`status=upcoming` is a
   // spec alias for `scheduled`). Whatever the provider returns is exactly
@@ -481,37 +484,48 @@ function HomePageInner() {
       .sort((a, b) => b[1] - a[1])
       .map(([full]) => full);
   }, [sportMatches]);
-  // Curated top leagues for the selected sport (admin config / built-in
+  // Curated TOP leagues for the selected sport (admin config / built-in
   // defaults — the SAME list the left sidebar's "Top Leagues" shows).
-  const sportTopLeagues = useMemo(() => {
+  const topLeaguesList = useMemo(() => {
     const sportNorm = normKey(selectedSport.key);
-    return topLeagueDefs
+    const curated = topLeagueDefs
       .filter((t) => normKey(t.sport) === sportNorm)
       .map((t) => t.full);
-  }, [topLeagueDefs, selectedSport]);
-  // The league chips shown next to "All Leagues" / "Top Leagues" ARE the
-  // curated top leagues (matching the sidebar). Sports with no curated list
-  // fall back to the leagues present in their loaded matches so the row isn't
-  // empty.
-  const displayLeagues = sportTopLeagues.length > 0 ? sportTopLeagues : leagueChips;
-  // "Top Leagues" filter = any of those curated leagues (busiest-leagues
-  // fallback for sports without a curated list).
+    // No curated list for this sport → fall back to its loaded leagues.
+    return curated.length > 0 ? curated : leagueChips;
+  }, [topLeagueDefs, selectedSport, leagueChips]);
+  // The FULL league list for the sport — the curated top leagues first, then
+  // every league from the static catalog (Argentina … through the whole list).
+  // De-duped. This is what "All Leagues" scrolls through.
+  const allLeaguesList = useMemo(() => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const push = (full: string) => {
+      const k = normKey(full);
+      if (full && !seen.has(k)) {
+        seen.add(k);
+        out.push(full);
+      }
+    };
+    topLeaguesList.forEach(push);
+    for (const c of selectedSport.countries) {
+      for (const lg of c.leagues) push(`${c.name} - ${lg}`);
+    }
+    return out.length > 0 ? out : leagueChips;
+  }, [selectedSport, topLeaguesList, leagueChips]);
+  // Chips shown depend on the active mode; "Top Leagues" board filter uses the
+  // curated set.
+  const displayLeagues = leagueMode === "top" ? topLeaguesList : allLeaguesList;
   const topLeagueSet = useMemo(
-    () =>
-      new Set(
-        (sportTopLeagues.length > 0
-          ? sportTopLeagues
-          : leagueChips.slice(0, 6)
-        ).map(normKey),
-      ),
-    [sportTopLeagues, leagueChips],
+    () => new Set(topLeaguesList.map(normKey)),
+    [topLeaguesList],
   );
   const boardMatches = useMemo(() => {
     let rows = sportMatches;
-    if (leagueFilter === LEAGUE_TOP) {
+    if (activeLeague) {
+      rows = rows.filter((m) => normKey(m.league) === normKey(activeLeague));
+    } else if (leagueMode === "top") {
       rows = rows.filter((m) => topLeagueSet.has(normKey(m.league)));
-    } else if (leagueFilter) {
-      rows = rows.filter((m) => normKey(m.league) === normKey(leagueFilter));
     }
     const q = search.trim().toLowerCase();
     if (q) {
@@ -523,7 +537,7 @@ function HomePageInner() {
       );
     }
     return rows;
-  }, [sportMatches, leagueFilter, topLeagueSet, search]);
+  }, [sportMatches, leagueMode, activeLeague, topLeagueSet, search]);
 
   // Load the REAL market book for the opened fixture (all synced markets +
   // odds), refreshing periodically so live prices track the provider. Cleared
@@ -1177,8 +1191,17 @@ function HomePageInner() {
             board. "All Leagues" / "Top Leagues" are the two quick filters. */}
         <HomeLeagueFilter
           leagues={displayLeagues}
-          value={leagueFilter}
-          onSelect={setLeagueFilter}
+          mode={leagueMode}
+          activeLeague={activeLeague}
+          onAll={() => {
+            setLeagueMode("all");
+            setActiveLeague("");
+          }}
+          onTop={() => {
+            setLeagueMode("top");
+            setActiveLeague("");
+          }}
+          onLeague={(full) => setActiveLeague(full)}
         />
         {/* Horizontal LIVE NOW strip — directly below the date filter. Shows
             only when live fixtures exist; hidden otherwise. */}
@@ -1323,32 +1346,44 @@ function HomeSportsNav({
 
 interface HomeLeagueFilterProps {
   leagues: string[];
-  value: string;
-  onSelect: (v: string) => void;
+  mode: LeagueMode;
+  activeLeague: string;
+  onAll: () => void;
+  onTop: () => void;
+  onLeague: (full: string) => void;
 }
 
 /**
  * Dynamic league filter shown directly below the date filter. "All Leagues"
- * and "Top Leagues" are the two quick filters; the remaining chips are the
- * leagues available for the currently selected sport (so the whole row changes
- * when the sport changes). Horizontally scrollable.
+ * and "Top Leagues" are the two quick filters (stacked in the first column);
+ * the remaining chips are the leagues for the current mode — the full catalog
+ * for "All Leagues", only the curated majors for "Top Leagues". Laid out as a
+ * two-row grid that scrolls HORIZONTALLY, so even 100+ leagues never become a
+ * tall vertical wall.
  */
-function HomeLeagueFilter({ leagues, value, onSelect }: HomeLeagueFilterProps) {
+function HomeLeagueFilter({
+  leagues,
+  mode,
+  activeLeague,
+  onAll,
+  onTop,
+  onLeague,
+}: HomeLeagueFilterProps) {
   const labelFor = (full: string) =>
     full.includes(" - ") ? full.split(" - ").slice(1).join(" - ") : full;
 
   const chip = (
     reactKey: string,
-    filterValue: string,
     label: string,
     isActive: boolean,
+    onClick: () => void,
   ) => (
     <button
       key={reactKey}
       type="button"
-      onClick={() => onSelect(filterValue)}
+      onClick={onClick}
       title={label}
-      className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors max-w-[180px] truncate"
+      className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors max-w-[200px] truncate"
       style={
         isActive
           ? { background: "var(--mezzo-accent-green)", color: "#000" }
@@ -1365,24 +1400,21 @@ function HomeLeagueFilter({ leagues, value, onSelect }: HomeLeagueFilterProps) {
 
   return (
     <div
-      className="flex items-start gap-2 px-3 py-2 border-b"
+      className="overflow-x-auto hide-scrollbar border-b px-3 py-2"
       style={{
         background: "var(--mezzo-bg-primary)",
         borderColor: "var(--mezzo-border)",
       }}
     >
-      {/* Quick filters stacked — "All Leagues" above "Top Leagues". */}
-      <div className="flex flex-col items-start gap-2 shrink-0">
-        {chip("all", LEAGUE_ALL, "All Leagues", value === LEAGUE_ALL)}
-        {leagues.length > 0 &&
-          chip("top", LEAGUE_TOP, "Top Leagues", value === LEAGUE_TOP)}
+      {/* Two-row grid, column-flow: col 1 = All Leagues over Top Leagues, then
+          the league chips fill the remaining columns and scroll sideways. */}
+      <div className="grid grid-flow-col grid-rows-2 auto-cols-max gap-2 w-max">
+        {chip("all", "All Leagues", mode === "all" && !activeLeague, onAll)}
+        {chip("top", "Top Leagues", mode === "top" && !activeLeague, onTop)}
+        {leagues.map((full) =>
+          chip(full, labelFor(full), activeLeague === full, () => onLeague(full)),
+        )}
       </div>
-      {/* Available leagues for the selected sport — wrap to fill the space. */}
-      {leagues.length > 0 && (
-        <div className="flex flex-wrap content-start gap-2 min-w-0">
-          {leagues.map((full) => chip(full, full, labelFor(full), value === full))}
-        </div>
-      )}
     </div>
   );
 }
