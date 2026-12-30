@@ -11,7 +11,7 @@ import {
   HomeGamesStrip,
   HomePopularGames,
 } from "@/components/HomeGames";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { Calendar as CalendarIcon, Search } from "lucide-react";
 import { OddsButton } from "@/components/OddsButton";
 import { MatchMarketView } from "@/components/MatchMarketView";
 import { HomeLiveRail } from "@/components/HomeLiveRail";
@@ -30,6 +30,15 @@ import type { PromotionBanner, PublicGeneral } from "@/lib/api/publicConfig";
 // ---------------------------------------------------------------------------
 
 type TimeFilter = "today" | "tomorrow" | "week" | "calendar";
+
+// Normalize a league/sport string for tolerant comparison ("Spain - LaLiga"
+// vs "Spain - La Liga") — lowercase and strip everything but letters/digits.
+const normKey = (s: string | null | undefined): string =>
+  (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Special league-filter sentinels.
+const LEAGUE_ALL = "";
+const LEAGUE_TOP = "__top__";
 
 /**
  * Parse a match's `date` (DD/MM) + `time` (HH:MM) into a real Date.
@@ -319,6 +328,18 @@ function HomePageInner() {
   // feed is meant to show matches happening today by default.
   const [upcomingFilter, setUpcomingFilter] = useState<TimeFilter>("week");
   const [upcomingCalendar, setUpcomingCalendar] = useState<string>("");
+  // Home sports-nav filter: which league is active on the board for the
+  // currently selected sport ("" = All Leagues, "__top__" = Top Leagues,
+  // otherwise a full "Country - League" name). Plus a small inline search.
+  const [leagueFilter, setLeagueFilter] = useState<string>(LEAGUE_ALL);
+  const [search, setSearch] = useState<string>("");
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  // Switching sports from the home nav resets the league filter + search.
+  const selectHomeSport = (s: Sport) => {
+    setSelectedSport(s);
+    setLeagueFilter(LEAGUE_ALL);
+    setSearch("");
+  };
 
   // Home feed pagination — render a compact initial batch (20) and reveal the
   // rest via a "Load More" button. This is purely a client-side display cap
@@ -331,7 +352,7 @@ function HomePageInner() {
   // filter view starts fresh.
   useEffect(() => {
     setUpcomingVisible(HOME_PAGE_SIZE);
-  }, [upcomingFilter, upcomingCalendar]);
+  }, [upcomingFilter, upcomingCalendar, selectedSport, leagueFilter, search]);
 
   // Fetch upcoming matches from the backend (`status=upcoming` is a
   // spec alias for `scheduled`). Whatever the provider returns is exactly
@@ -399,6 +420,54 @@ function HomePageInner() {
   // working even when the API is offline. Real backend rows already
   // come with the live `starts_at` so we leave them alone.
   const upcomingMatches = useMemo(() => matches, [matches]);
+
+  // Home board source = matches of the sport selected in the home sports-nav,
+  // narrowed by the active league chip and the inline search. The time filter
+  // + fallback below operate on this subset, so the sports nav and league
+  // chips actually drive the board. (All current provider matches are
+  // football, so the default Football view is unchanged.)
+  const sportMatches = useMemo(
+    () =>
+      upcomingMatches.filter(
+        (m) => getSportForBackendKey(m.sport).key === selectedSport.key,
+      ),
+    [upcomingMatches, selectedSport],
+  );
+  // Distinct leagues present for the selected sport, most-matches first — these
+  // become the league chips (reusing already-fetched data, no duplication).
+  const leagueChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of sportMatches) {
+      const lg = (m.league ?? "").trim();
+      if (lg) counts.set(lg, (counts.get(lg) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([full]) => full);
+  }, [sportMatches]);
+  // "Top Leagues" shortcut = the busiest few leagues for the selected sport.
+  const topLeagueSet = useMemo(
+    () => new Set(leagueChips.slice(0, 6).map(normKey)),
+    [leagueChips],
+  );
+  const boardMatches = useMemo(() => {
+    let rows = sportMatches;
+    if (leagueFilter === LEAGUE_TOP) {
+      rows = rows.filter((m) => topLeagueSet.has(normKey(m.league)));
+    } else if (leagueFilter) {
+      rows = rows.filter((m) => normKey(m.league) === normKey(leagueFilter));
+    }
+    const q = search.trim().toLowerCase();
+    if (q) {
+      rows = rows.filter(
+        (m) =>
+          m.homeTeam.toLowerCase().includes(q) ||
+          m.awayTeam.toLowerCase().includes(q) ||
+          (m.league ?? "").toLowerCase().includes(q),
+      );
+    }
+    return rows;
+  }, [sportMatches, leagueFilter, topLeagueSet, search]);
 
   // Load the REAL market book for the opened fixture (all synced markets +
   // odds), refreshing periodically so live prices track the provider. Cleared
@@ -544,9 +613,9 @@ function HomePageInner() {
   const upcomingFiltered = useMemo(
     () =>
       mounted
-        ? filterMatchesByTime(upcomingMatches, upcomingFilter, upcomingCalendar)
-        : upcomingMatches,
-    [mounted, upcomingFilter, upcomingCalendar, upcomingMatches],
+        ? filterMatchesByTime(boardMatches, upcomingFilter, upcomingCalendar)
+        : boardMatches,
+    [mounted, upcomingFilter, upcomingCalendar, boardMatches],
   );
   // All still-bettable upcoming fixtures (no time window). Used as a fallback
   // so the feed is never empty when the selected time filter has no matches —
@@ -554,9 +623,9 @@ function HomePageInner() {
   const upcomingBettable = useMemo(
     () =>
       mounted
-        ? upcomingMatches.filter((m) => isMatchBettable(m.startsAt, m.date, m.time))
-        : upcomingMatches,
-    [mounted, upcomingMatches],
+        ? boardMatches.filter((m) => isMatchBettable(m.startsAt, m.date, m.time))
+        : boardMatches,
+    [mounted, boardMatches],
   );
   // When the chosen filter has zero fixtures but games do exist, fall back to
   // showing all upcoming matches.
@@ -1026,13 +1095,34 @@ function HomePageInner() {
           <div className="w-24 text-right"></div>
         </div>
 
+        {/* Horizontal sports navigation — above the date filter. Selecting a
+            sport drives the league chips and the board below. */}
+        <HomeSportsNav
+          sports={sportsCatalog}
+          selectedKey={selectedSport.key}
+          onSelect={selectHomeSport}
+          search={search}
+          onSearchChange={setSearch}
+          searchOpen={searchOpen}
+          onToggleSearch={() => setSearchOpen((v) => !v)}
+        />
+
         <TimeFilterBar
           value={upcomingFilter}
           calendarDate={upcomingCalendar}
           onChange={setUpcomingFilter}
           onCalendarChange={setUpcomingCalendar}
-          total={upcomingMatches.length}
+          total={boardMatches.length}
           visible={upcomingFeed.length}
+        />
+
+        {/* Dynamic league filter — below the date filter. Chips reflect the
+            leagues available for the selected sport; selecting one narrows the
+            board. "All Leagues" / "Top Leagues" are the two quick filters. */}
+        <HomeLeagueFilter
+          leagues={leagueChips}
+          value={leagueFilter}
+          onSelect={setLeagueFilter}
         />
         {/* Horizontal LIVE NOW strip — directly below the date filter. Shows
             only when live fixtures exist; hidden otherwise. */}
@@ -1085,6 +1175,150 @@ function HomePageInner() {
 // ---------------------------------------------------------------------------
 // Small shared subcomponents
 // ---------------------------------------------------------------------------
+
+interface HomeSportsNavProps {
+  sports: Sport[];
+  selectedKey: string;
+  onSelect: (s: Sport) => void;
+  search: string;
+  onSearchChange: (v: string) => void;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
+}
+
+/**
+ * Horizontal sports navigation shown above the date filter. A search toggle
+ * on the left, then one tab per available sport (icons + names reused from the
+ * shared sports catalog). The selected sport carries a green underline that
+ * moves with the selection. Horizontally scrollable on small screens.
+ */
+function HomeSportsNav({
+  sports,
+  selectedKey,
+  onSelect,
+  search,
+  onSearchChange,
+  searchOpen,
+  onToggleSearch,
+}: HomeSportsNavProps) {
+  return (
+    <div
+      className="flex items-center gap-1 px-2 border-b overflow-x-auto hide-scrollbar"
+      style={{
+        background: "var(--mezzo-bg-secondary)",
+        borderColor: "var(--mezzo-border)",
+      }}
+    >
+      {searchOpen ? (
+        <div className="flex items-center gap-1 shrink-0 py-1.5 pl-1">
+          <Search className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
+          <input
+            autoFocus
+            type="text"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search team / league"
+            className="w-36 bg-transparent text-xs text-white placeholder-gray-500 outline-none"
+          />
+          <button
+            type="button"
+            onClick={onToggleSearch}
+            className="shrink-0 text-gray-400 hover:text-white text-xs px-1"
+            aria-label="Close search"
+          >
+            ✕
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onToggleSearch}
+          aria-label="Search"
+          className="shrink-0 p-2 text-gray-400 hover:text-white"
+        >
+          <Search className="w-4 h-4" />
+        </button>
+      )}
+
+      {sports.map((s) => {
+        const active = s.key === selectedKey;
+        return (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => onSelect(s)}
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
+              active ? "text-white" : "text-gray-400 hover:text-white border-transparent"
+            }`}
+            style={active ? { borderColor: "var(--mezzo-accent-green)" } : undefined}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.icon} alt="" className="w-4 h-4" aria-hidden="true" />
+            <span>{s.fullName}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface HomeLeagueFilterProps {
+  leagues: string[];
+  value: string;
+  onSelect: (v: string) => void;
+}
+
+/**
+ * Dynamic league filter shown directly below the date filter. "All Leagues"
+ * and "Top Leagues" are the two quick filters; the remaining chips are the
+ * leagues available for the currently selected sport (so the whole row changes
+ * when the sport changes). Horizontally scrollable.
+ */
+function HomeLeagueFilter({ leagues, value, onSelect }: HomeLeagueFilterProps) {
+  const labelFor = (full: string) =>
+    full.includes(" - ") ? full.split(" - ").slice(1).join(" - ") : full;
+
+  const chip = (
+    reactKey: string,
+    filterValue: string,
+    label: string,
+    isActive: boolean,
+  ) => (
+    <button
+      key={reactKey}
+      type="button"
+      onClick={() => onSelect(filterValue)}
+      title={label}
+      className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors max-w-[180px] truncate"
+      style={
+        isActive
+          ? { background: "var(--mezzo-accent-green)", color: "#000" }
+          : {
+              background: "var(--mezzo-bg-tertiary)",
+              color: "#d1d5db",
+              border: "1px solid var(--mezzo-border)",
+            }
+      }
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-2 overflow-x-auto hide-scrollbar border-b"
+      style={{
+        background: "var(--mezzo-bg-primary)",
+        borderColor: "var(--mezzo-border)",
+      }}
+    >
+      {chip("all", LEAGUE_ALL, "All Leagues", value === LEAGUE_ALL)}
+      {leagues.length > 1 &&
+        chip("top", LEAGUE_TOP, "Top Leagues", value === LEAGUE_TOP)}
+      {leagues.map((full) => chip(full, full, labelFor(full), value === full))}
+    </div>
+  );
+}
 
 interface TimeFilterBarProps {
   value: TimeFilter;
