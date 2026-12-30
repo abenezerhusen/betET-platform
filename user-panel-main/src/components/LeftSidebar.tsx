@@ -158,14 +158,12 @@ export function LeftSidebar() {
           </div>
         </div>
 
-        {/* Filter by Time */}
-        <div className="px-3 py-2">
-          <button
-            className="w-full text-left px-3 py-2 rounded text-sm font-medium"
-            style={{ color: "var(--mezzo-accent-yellow)" }}
-          >
-            Filter by Time
-          </button>
+        {/* Sports — heading styled identically to "Top Leagues" above. */}
+        <div className="p-3 pb-0">
+          <div className="flex items-center gap-2 mb-3 px-2">
+            <Star className="w-4 h-4 text-[var(--mezzo-accent-yellow)]" />
+            <span className="font-semibold text-sm uppercase tracking-wide">Sports</span>
+          </div>
         </div>
 
         {/* Sports */}

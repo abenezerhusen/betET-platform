@@ -243,14 +243,14 @@ export function SportsCatalog({ onNavigate, className = "" }: SportsCatalogProps
         </div>
       </div>
 
-      {/* Filter by Time */}
-      <div className="px-5 py-3">
-        <button
-          className="w-full py-2 rounded text-xs font-bold"
-          style={{ background: "var(--mezzo-accent-yellow)", color: "#000" }}
-        >
-          Filter by Time
-        </button>
+      {/* Sports — heading styled identically to "Top Leagues" above. */}
+      <div className="p-3 pb-0">
+        <div className="flex items-center gap-2 mb-3 px-2">
+          <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" />
+          </svg>
+          <span className="font-bold text-xs uppercase tracking-wide">Sports</span>
+        </div>
       </div>
 
       {/* Sports with Countries/Leagues — REAL tree when available */}
