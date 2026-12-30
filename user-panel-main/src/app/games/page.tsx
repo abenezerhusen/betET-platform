@@ -17,6 +17,7 @@ import { refreshAccessToken } from "@/lib/api/client";
 import { useAuth } from "@/context/AuthContext";
 import { publicConfigApi } from "@/lib/api";
 import type { GameThumbnailOverride } from "@/lib/api/publicConfig";
+import { BigWinsTicker } from "@/components/BigWinsTicker";
 import {
   GOLDEN_RACE,
   goldenRaceLauncherUrl,
@@ -169,6 +170,7 @@ export default function GamesPage() {
   }, []);
   const [loadError, setLoadError] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedProvider, setSelectedProvider] = useState<string>("all");
   const [activeGame, setActiveGame] = useState<LobbyCard | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("compact");
   const [searchInput, setSearchInput] = useState("");
@@ -323,10 +325,15 @@ export default function GamesPage() {
     return c;
   });
 
-  const filteredGames =
-    selectedCategory === "all"
-      ? cardsWithOverrides
-      : cardsWithOverrides.filter((g) => g.type === selectedCategory);
+  // Distinct providers for the "All providers" dropdown (from the loaded games).
+  const providers = [
+    "all",
+    ...Array.from(new Set(cards.map((g) => g.provider).filter(Boolean))).sort(),
+  ];
+
+  const filteredGames = cardsWithOverrides
+    .filter((g) => selectedCategory === "all" || g.type === selectedCategory)
+    .filter((g) => selectedProvider === "all" || g.provider === selectedProvider);
 
   // Group the (already search/category-filtered) games into provider sections,
   // rendered in the required order: 1Birr, Pascal, Kiss, POPK, CreedRoomz, then
@@ -535,15 +542,50 @@ export default function GamesPage() {
             <ArrowLeft className="w-5 h-5" />
             <span className="font-semibold">Back</span>
           </button>
-          <h1 className="text-2xl font-bold mb-4">Casino Games</h1>
+          <h1 className="text-2xl font-bold">Games</h1>
+          <p className="text-sm text-gray-400 mb-4">Choose a game and start playing</p>
+
+          {/* Big Wins — scrolling recent winners (admin-managed, mock fallback). */}
+          <div className="mb-4 -mx-4">
+            <BigWinsTicker />
+          </div>
+
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search games..."
+              placeholder="Search games by name..."
               className="pl-10 bg-[var(--mezzo-bg-tertiary)] border-[var(--mezzo-border)]"
             />
+          </div>
+
+          {/* Provider filter */}
+          <div className="relative max-w-md mt-3">
+            <select
+              value={selectedProvider}
+              onChange={(e) => setSelectedProvider(e.target.value)}
+              aria-label="Filter by provider"
+              className="w-full appearance-none rounded-md px-3 py-2 pr-9 text-sm text-gray-200 bg-[var(--mezzo-bg-tertiary)] border border-[var(--mezzo-border)] focus:outline-none"
+            >
+              {providers.map((p) => (
+                <option key={p} value={p} className="bg-[var(--mezzo-bg-secondary)] text-gray-200">
+                  {p === "all" ? "All providers" : p}
+                </option>
+              ))}
+            </select>
+            <svg
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                clipRule="evenodd"
+              />
+            </svg>
           </div>
         </div>
 

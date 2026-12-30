@@ -251,6 +251,25 @@ const topBonusBarSchema = z
   })
   .passthrough();
 
+/* Big Wins — the right-to-left scrolling "recent winners" ticker on the games
+ * page. Persisted under general.big_wins as a single object carrying the master
+ * toggle, scroll speed and the ordered winner entries. */
+const bigWinItemSchema = z.object({
+  id: z.string().trim().min(1).max(120).optional(),
+  username: z.string().trim().min(1).max(60),
+  amount: z.string().trim().min(1).max(40), // free-form, e.g. "41,200.00" or "ETB 41,200"
+  game: z.string().trim().max(120).optional(),
+  is_active: z.boolean().optional(),
+  display_order: z.number().int().nonnegative().optional(),
+});
+const bigWinsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    speed_seconds: z.number().int().min(10).max(600).optional(),
+    items: z.array(bigWinItemSchema).optional(),
+  })
+  .passthrough();
+
 const paymentConfigSchema = z
   .object({
     min_deposit_amount: z.number().nonnegative().optional(),
@@ -383,6 +402,10 @@ router.put('/announcement', writeBlockHandler('general.announcement', announceme
 router.get('/top-bonus-bar', readBlockHandler('general.top_bonus_bar'));
 router.put('/top-bonus-bar', writeBlockHandler('general.top_bonus_bar', topBonusBarSchema));
 router.post('/top-bonus-bar', writeBlockHandler('general.top_bonus_bar', topBonusBarSchema));
+
+router.get('/big-wins', readBlockHandler('general.big_wins'));
+router.put('/big-wins', writeBlockHandler('general.big_wins', bigWinsSchema));
+router.post('/big-wins', writeBlockHandler('general.big_wins', bigWinsSchema));
 
 router.put('/security', writeBlockHandler('security.config', securityConfigSchema));
 router.put('/general', writeBlockHandler('general.config', generalConfigSchema));

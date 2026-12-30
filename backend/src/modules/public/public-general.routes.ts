@@ -348,6 +348,39 @@ router.get('/top-bonus-bar', async (req, res, next) => {
 });
 
 /**
+ * GET /api/public/big-wins
+ * Returns the "Big Wins" scrolling winners ticker config for the games page
+ * (Settings → General → Big Wins). Defaults to a disabled, empty config so the
+ * client can fall back to its own placeholder/mock data until the admin
+ * configures real entries.
+ */
+router.get('/big-wins', async (req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const tenantId = requireTenantId(req);
+    const value = await withTenantClient({ tenantId }, async (client) => {
+      const r = await client.query<{ value: unknown }>(
+        `SELECT value FROM settings WHERE tenant_id = $1 AND key = $2 LIMIT 1`,
+        [tenantId, 'general.big_wins']
+      );
+      return r.rows[0]?.value;
+    });
+    const cfg = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    const items = Array.isArray(cfg.items) ? cfg.items : [];
+    res.json({
+      enabled: cfg.enabled === true,
+      speed_seconds:
+        typeof cfg.speed_seconds === 'number' && cfg.speed_seconds >= 10
+          ? cfg.speed_seconds
+          : 40,
+      items,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/public/announcement
  * Returns the announcement/welcome popup config so the user panel can show
  * the promo modal on the home page. When disabled we still return the row

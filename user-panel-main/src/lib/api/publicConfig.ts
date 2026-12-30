@@ -142,6 +142,25 @@ export function getTopBonusBar(): Promise<TopBonusBarConfig> {
   return apiRequest<TopBonusBarConfig>('/api/public/top-bonus-bar', { cacheTtl: LIST_TTL });
 }
 
+export interface BigWinItem {
+  id?: string;
+  username: string;
+  amount: string;
+  game?: string;
+  is_active?: boolean;
+  display_order?: number;
+}
+
+export interface BigWinsConfig {
+  enabled: boolean;
+  speed_seconds: number;
+  items: BigWinItem[];
+}
+
+export function getBigWins(): Promise<BigWinsConfig> {
+  return apiRequest<BigWinsConfig>('/api/public/big-wins', { cacheTtl: LIST_TTL });
+}
+
 export function getOperationHours(): Promise<OperationHoursPayload> {
   return apiRequest<OperationHoursPayload>('/api/public/operation-hours');
 }

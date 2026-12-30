@@ -77,6 +77,12 @@ const defaultTopBonusBar: settingsApi.TopBonusBarConfig = {
   items: [],
 };
 
+const defaultBigWins: settingsApi.BigWinsConfig = {
+  enabled: false,
+  speed_seconds: 40,
+  items: [],
+};
+
 /** Spec event codes for the SMS Config tab. Each toggle controls whether
  *  the backend's `sendSmsBestEffort` fires when the matching event occurs. */
 const SMS_EVENT_OPTIONS: Array<{ code: string; label: string }> = [
@@ -153,6 +159,10 @@ export function GeneralConfig() {
   const [newBonusSubtitle, setNewBonusSubtitle] = useState('');
   const [newBonusImage, setNewBonusImage] = useState('');
   const [newBonusCta, setNewBonusCta] = useState('');
+  const [bigWins, setBigWins] = useState<settingsApi.BigWinsConfig>(defaultBigWins);
+  const [newWinUser, setNewWinUser] = useState('');
+  const [newWinAmount, setNewWinAmount] = useState('');
+  const [newWinGame, setNewWinGame] = useState('');
   const [topBets, setTopBets] = useState<settingsApi.TopBetEntry[]>([]);
   const [topMatches, setTopMatches] = useState<settingsApi.TopMatchEntry[]>([]);
   const [promotions, setPromotions] = useState<settingsApi.PromotionBanner[]>([]);
@@ -235,11 +245,12 @@ export function GeneralConfig() {
     if (!isAuth) return;
     setLoading(true);
     try {
-      const [generalRes, announcementRes, topBonusBarRes, betsRes, matchesRes, promosRes, footerRes, thumbsRes, navbarRes, methodsRes, leaguesRes, popularRes, lobbyGamesRes] =
+      const [generalRes, announcementRes, topBonusBarRes, bigWinsRes, betsRes, matchesRes, promosRes, footerRes, thumbsRes, navbarRes, methodsRes, leaguesRes, popularRes, lobbyGamesRes] =
         await Promise.all([
           settingsApi.getGeneralConfig().catch(() => ({} as settingsApi.GeneralConfig)),
           settingsApi.getAnnouncementConfig().catch(() => ({} as settingsApi.AnnouncementConfig)),
           settingsApi.getTopBonusBar().catch(() => ({} as settingsApi.TopBonusBarConfig)),
+          settingsApi.getBigWins().catch(() => ({} as settingsApi.BigWinsConfig)),
           settingsApi.listTopBets().catch(() => ({ items: [] })),
           settingsApi.listTopMatches().catch(() => ({ items: [] })),
           settingsApi.listPromotions().catch(() => ({ items: [] })),
@@ -260,6 +271,13 @@ export function GeneralConfig() {
         ...(topBonusBarRes ?? {}),
         items: Array.isArray(topBonusBarRes?.items)
           ? topBonusBarRes.items.map((r, i) => ({ ...r, id: r.id || `tbb-${i}` }))
+          : [],
+      });
+      setBigWins({
+        ...defaultBigWins,
+        ...(bigWinsRes ?? {}),
+        items: Array.isArray(bigWinsRes?.items)
+          ? bigWinsRes.items.map((r, i) => ({ ...r, id: r.id || `bw-${i}` }))
           : [],
       });
       const savedTopBets = (betsRes.items ?? []).map((r, i) => ({ ...r, id: r.id || `b-${i}` }));
@@ -361,6 +379,30 @@ export function GeneralConfig() {
         items: (saved.items ?? []).map((r, i) => ({ ...r, id: r.id || `tbb-${i}` })),
       });
       toast('Top bonus bar saved.');
+    } catch (err) {
+      toast(`Save failed: ${(err as Error)?.message ?? err}`, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Persist the whole Big Wins config (toggle, scroll speed and winner items).
+  const persistBigWins = async (next: settingsApi.BigWinsConfig) => {
+    setSaving(true);
+    try {
+      const payload: settingsApi.BigWinsConfig = {
+        enabled: !!next.enabled,
+        speed_seconds: Math.min(600, Math.max(10, Number(next.speed_seconds) || 40)),
+        items: (next.items ?? []).map((it, i) => ({ ...it, display_order: i })),
+      };
+      const out = await settingsApi.updateBigWins(payload);
+      const saved = out ?? payload;
+      setBigWins({
+        ...defaultBigWins,
+        ...saved,
+        items: (saved.items ?? []).map((r, i) => ({ ...r, id: r.id || `bw-${i}` })),
+      });
+      toast('Big Wins saved.');
     } catch (err) {
       toast(`Save failed: ${(err as Error)?.message ?? err}`, 'error');
     } finally {
@@ -483,6 +525,7 @@ export function GeneralConfig() {
     { id: 'top-matches', label: 'Top Matches' },
     { id: 'announcement', label: 'Announcement Popup' },
     { id: 'top-bonus-bar', label: 'Top Bonus Bar' },
+    { id: 'big-wins', label: 'Big Wins' },
     { id: 'sms', label: 'SMS Config' },
     { id: 'cashier', label: 'Cashier Config' },
     { id: 'hours', label: 'Operation Hours' },
@@ -1665,6 +1708,181 @@ export function GeneralConfig() {
                         onClick={() =>
                           void persistTopBonusBar({
                             ...topBonusBar,
+                            items: items.filter((_, i) => i !== index),
+                          })
+                        }
+                        className="text-red-600 shrink-0"
+                        title="Remove"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------------ */
+        /* Big Wins — scrolling winners ticker on the games page              */
+        /* ------------------------------------------------------------------ */}
+      {activeTab === 'big-wins' && (
+        <div className="bg-white rounded-lg shadow p-6 space-y-5">
+          <div>
+            <h3 className="text-base font-semibold text-gray-800">Big Wins</h3>
+            <p className="text-xs text-gray-500 mt-1">
+              A scrolling "recent winners" ticker on the user-panel games page. Winners move
+              right-to-left continuously. Turn it off and nothing shows. Saved to{' '}
+              <code>PUT /api/admin/settings/big-wins</code>.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <ToggleField
+              label="Enable Big Wins"
+              value={Boolean(bigWins.enabled)}
+              onChange={(v) => setBigWins((p) => ({ ...p, enabled: v }))}
+            />
+            <Field
+              type="number"
+              label="Scroll speed (seconds for one full loop — higher is slower)"
+              value={String(bigWins.speed_seconds ?? 40)}
+              onChange={(v) => setBigWins((p) => ({ ...p, speed_seconds: Number(v || 40) }))}
+              placeholder="40"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              onClick={() => void persistBigWins(bigWins)}
+              disabled={saving}
+              className="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white disabled:bg-gray-300"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? 'Saving...' : 'Save On/Off & Speed'}
+            </button>
+          </div>
+
+          {/* Add a new winner */}
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="text-sm font-semibold text-gray-700">Add a winner</h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <Field
+                label="Username"
+                value={newWinUser}
+                onChange={setNewWinUser}
+                placeholder="e.g. Ban***"
+              />
+              <Field
+                label="Amount"
+                value={newWinAmount}
+                onChange={setNewWinAmount}
+                placeholder="e.g. ETB 41,200.00"
+              />
+              <Field
+                label="Game (optional)"
+                value={newWinGame}
+                onChange={setNewWinGame}
+                placeholder="e.g. Lucky Keno"
+              />
+            </div>
+            <button
+              onClick={() => {
+                if (!newWinUser.trim() || !newWinAmount.trim()) {
+                  toast('Username and amount are required.', 'error');
+                  return;
+                }
+                void persistBigWins({
+                  ...bigWins,
+                  items: [
+                    ...(bigWins.items ?? []),
+                    {
+                      id: `bw-${Date.now()}`,
+                      username: newWinUser.trim(),
+                      amount: newWinAmount.trim(),
+                      game: newWinGame.trim() || undefined,
+                      is_active: true,
+                      display_order: (bigWins.items ?? []).length,
+                    },
+                  ],
+                });
+                setNewWinUser('');
+                setNewWinAmount('');
+                setNewWinGame('');
+              }}
+              className="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white"
+            >
+              <Plus className="h-4 w-4 mr-2" /> Add Winner
+            </button>
+          </div>
+
+          {/* Existing winners — reorder / toggle / remove */}
+          <div className="border-t pt-4 space-y-2">
+            <h4 className="text-sm font-semibold text-gray-700">
+              Winners ({(bigWins.items ?? []).length}) — they scroll in this order
+            </h4>
+            {(bigWins.items ?? []).length === 0 ? (
+              <p className="text-xs text-gray-500">
+                No winners yet. Until you add some, the games page shows placeholder examples.
+              </p>
+            ) : (
+              <div className="divide-y rounded-md border">
+                {(bigWins.items ?? []).map((item, index) => {
+                  const items = bigWins.items ?? [];
+                  const move = (to: number) => {
+                    if (to < 0 || to >= items.length) return;
+                    const next = items.slice();
+                    const [m] = next.splice(index, 1);
+                    next.splice(to, 0, m);
+                    void persistBigWins({ ...bigWins, items: next });
+                  };
+                  return (
+                    <div key={item.id ?? index} className="flex items-center gap-3 p-3">
+                      <div className="flex flex-col">
+                        <button
+                          onClick={() => move(index - 1)}
+                          disabled={index === 0 || saving}
+                          className="text-gray-500 disabled:text-gray-300 hover:text-gray-800"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => move(index + 1)}
+                          disabled={index === items.length - 1 || saving}
+                          className="text-gray-500 disabled:text-gray-300 hover:text-gray-800"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-gray-800 truncate">
+                          {item.username}{' '}
+                          <span className="font-normal text-gray-500">won</span>{' '}
+                          <span className="text-amber-600 font-semibold">{item.amount}</span>
+                        </div>
+                        {item.game && (
+                          <div className="text-xs text-gray-500 truncate">on {item.game}</div>
+                        )}
+                      </div>
+                      <label className="flex items-center gap-1 text-xs text-gray-600 shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={item.is_active !== false}
+                          onChange={(e) => {
+                            const next = items.slice();
+                            next[index] = { ...item, is_active: e.target.checked };
+                            void persistBigWins({ ...bigWins, items: next });
+                          }}
+                        />
+                        Active
+                      </label>
+                      <button
+                        onClick={() =>
+                          void persistBigWins({
+                            ...bigWins,
                             items: items.filter((_, i) => i !== index),
                           })
                         }

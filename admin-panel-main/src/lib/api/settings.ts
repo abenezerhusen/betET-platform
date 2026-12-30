@@ -324,6 +324,25 @@ export const getTopBonusBar = () =>
 export const updateTopBonusBar = (v: TopBonusBarConfig) =>
   http.put<TopBonusBarConfig>('/api/admin/settings/top-bonus-bar', v);
 
+/* Big Wins — scrolling recent-winners ticker on the user-panel games page. */
+export interface BigWinItem {
+  id?: string;
+  username: string;
+  amount: string;
+  game?: string;
+  is_active?: boolean;
+  display_order?: number;
+}
+export interface BigWinsConfig {
+  enabled: boolean;
+  speed_seconds: number;
+  items: BigWinItem[];
+}
+export const getBigWins = () =>
+  http.get<BigWinsConfig>('/api/admin/settings/big-wins');
+export const updateBigWins = (v: BigWinsConfig) =>
+  http.put<BigWinsConfig>('/api/admin/settings/big-wins', v);
+
 /* Section 19 — Top Bets / Top Matches / Promotions list endpoints. */
 export const listTopBets = () =>
   http.get<{ items: TopBetEntry[] }>('/api/admin/settings/top-bets');

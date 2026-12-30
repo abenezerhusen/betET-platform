@@ -465,6 +465,34 @@ main {
   outline-offset: 2px;
 }
 
+/* Big Wins ticker — a seamless right-to-left marquee. The track holds the
+ * winner entries duplicated twice and slides by exactly one copy (-50%), so
+ * the loop is continuous with no visible jump. Duration is set inline from the
+ * admin-configured speed. Pauses on hover for readability. */
+@keyframes big-wins-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.big-wins-track {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  animation: big-wins-marquee linear infinite;
+  will-change: transform;
+}
+.big-wins-track:hover {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .big-wins-track {
+    animation: none;
+  }
+}
+
 /* High contrast mode support */
 @media (prefers-contrast: high) {
   :root {
