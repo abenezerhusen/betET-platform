@@ -15,6 +15,7 @@ import { Calendar as CalendarIcon, Search } from "lucide-react";
 import { OddsButton } from "@/components/OddsButton";
 import { MatchMarketView } from "@/components/MatchMarketView";
 import { HomeLiveRail } from "@/components/HomeLiveRail";
+import { DEFAULT_TOP_LEAGUES } from "@/components/SportsCatalog";
 import {
   sports as sportsCatalog,
   getSportForBackendKey,
@@ -340,6 +341,41 @@ function HomePageInner() {
     setLeagueFilter(LEAGUE_ALL);
     setSearch("");
   };
+  // "Top Leagues" definition — the SAME source the left sidebar uses: the
+  // admin-configured Top Leagues (Settings → General → Top Leagues), falling
+  // back to the built-in defaults. Each entry is a { sport, full } pair where
+  // `full` is the "Country - League" name. "All Leagues" always shows every
+  // league; "Top Leagues" shows only those in this curated set.
+  const [topLeagueDefs, setTopLeagueDefs] = useState<{ sport: string; full: string }[]>(
+    () =>
+      DEFAULT_TOP_LEAGUES.map((e) => ({
+        sport: e.sport,
+        full: `${e.country} - ${e.league}`,
+      })),
+  );
+  useEffect(() => {
+    let cancelled = false;
+    publicConfigApi
+      .listTopBets()
+      .then(({ items }) => {
+        if (cancelled) return;
+        const rows = (items ?? []).filter((e) => (e.league ?? "").trim());
+        if (rows.length > 0) {
+          setTopLeagueDefs(
+            rows.map((e) => ({
+              sport: (e.sport_type ?? "football").toLowerCase().replace(/\s+/g, "-"),
+              full: (e.league ?? "").trim(),
+            })),
+          );
+        }
+      })
+      .catch(() => {
+        /* keep the built-in defaults */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Home feed pagination — render a compact initial batch (20) and reveal the
   // rest via a "Load More" button. This is purely a client-side display cap
@@ -445,11 +481,17 @@ function HomePageInner() {
       .sort((a, b) => b[1] - a[1])
       .map(([full]) => full);
   }, [sportMatches]);
-  // "Top Leagues" shortcut = the busiest few leagues for the selected sport.
-  const topLeagueSet = useMemo(
-    () => new Set(leagueChips.slice(0, 6).map(normKey)),
-    [leagueChips],
-  );
+  // "Top Leagues" = the curated top leagues for the selected sport (admin
+  // config / built-in defaults). If a sport has no curated list, fall back to
+  // its busiest leagues so "Top Leagues" is still meaningful for every sport.
+  const topLeagueSet = useMemo(() => {
+    const sportNorm = normKey(selectedSport.key);
+    const curated = topLeagueDefs
+      .filter((t) => normKey(t.sport) === sportNorm)
+      .map((t) => normKey(t.full));
+    if (curated.length > 0) return new Set(curated);
+    return new Set(leagueChips.slice(0, 6).map(normKey));
+  }, [topLeagueDefs, selectedSport, leagueChips]);
   const boardMatches = useMemo(() => {
     let rows = sportMatches;
     if (leagueFilter === LEAGUE_TOP) {

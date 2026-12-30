@@ -45,7 +45,7 @@ type TopLeagueShortcut = {
 
 // Built-in default Top Leagues — shown until the admin configures the list in
 // Admin Panel → Settings → General → Top Leagues (which then takes over).
-const DEFAULT_TOP_LEAGUES: TopLeagueShortcut[] = [
+export const DEFAULT_TOP_LEAGUES: TopLeagueShortcut[] = [
   { name: "England - Premier Le...", icon: "https://flagcdn.com/w40/gb-eng.png", sport: "football", country: "England", league: "Premier League" },
   { name: "Spain - La Liga", icon: "https://flagcdn.com/w40/es.png", sport: "football", country: "Spain", league: "LaLiga" },
   { name: "Germany - Bundesliga", icon: "https://flagcdn.com/w40/de.png", sport: "football", country: "Germany", league: "Bundesliga" },
