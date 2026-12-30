@@ -336,10 +336,22 @@ export function GeneralConfig() {
   const persistTopBonusBar = async (next: settingsApi.TopBonusBarConfig) => {
     setSaving(true);
     try {
+      // Re-compress any oversized stored banner image (e.g. one uploaded before
+      // compression existed) so the whole payload stays small and saves reliably.
+      const items = await Promise.all(
+        (next.items ?? []).map(async (it, i) => ({
+          ...it,
+          display_order: i,
+          image_url:
+            it.image_url && it.image_url.startsWith('data:') && it.image_url.length > 150_000
+              ? await downscaleDataUrl(it.image_url, 1200, 0.85)
+              : it.image_url,
+        })),
+      );
       const payload: settingsApi.TopBonusBarConfig = {
         enabled: !!next.enabled,
         interval_seconds: Math.min(120, Math.max(2, Number(next.interval_seconds) || 5)),
-        items: (next.items ?? []).map((it, i) => ({ ...it, display_order: i })),
+        items,
       };
       const out = await settingsApi.updateTopBonusBar(payload);
       const saved = out ?? payload;
@@ -1519,14 +1531,16 @@ export function GeneralConfig() {
               />
             </div>
             <ImageUploadField
-              label="Image (optional)"
+              label="Banner image (optional)"
               value={newBonusImage}
               onChange={setNewBonusImage}
-              placeholder="Upload a small graphic shown on the right (e.g. a gift)"
-              recommendedWidth={160}
-              recommendedHeight={96}
-              maxFileSizeMb={1}
+              placeholder="Upload a wide banner that fills the whole strip"
+              recommendedWidth={1200}
+              recommendedHeight={120}
+              maxFileSizeMb={3}
               supportedFormats="WEBP, PNG, JPG, SVG"
+              compressMaxWidth={1200}
+              compressQuality={0.85}
             />
             <Field
               label="Link / CTA URL (optional)"
@@ -2223,6 +2237,66 @@ function FooterLinkEditor({
  * Accepts any URL string too (paste a https:// URL directly).
  * Shows a small live preview when a value is present.
  */
+/** Load a data/URL string into an HTMLImageElement. */
+function loadImageEl(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+/** Read a File into a base64 data URL. */
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const r = ev.target?.result;
+      if (typeof r === 'string') resolve(r);
+      else reject(new Error('read_failed'));
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Downscale/re-compress a raster data-URL image so its base64 payload stays
+ * small. Large base64 banners can push a settings PUT past a reverse-proxy
+ * body limit (e.g. nginx `client_max_body_size`), which surfaces in the admin
+ * as "Save failed: Failed to fetch". Returns the input unchanged for non-data
+ * URLs (external links), SVGs (keep vectors), or on any failure.
+ */
+async function downscaleDataUrl(
+  src: string,
+  maxWidth: number,
+  quality = 0.82,
+): Promise<string> {
+  try {
+    if (!src || !src.startsWith('data:image/')) return src;
+    if (src.startsWith('data:image/svg')) return src; // don't rasterize vectors
+    const img = await loadImageEl(src);
+    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return src;
+    ctx.drawImage(img, 0, 0, w, h);
+    let out = canvas.toDataURL('image/webp', quality);
+    if (!out.startsWith('data:image/webp')) {
+      out = canvas.toDataURL('image/jpeg', quality); // fallback for older browsers
+    }
+    // Only keep the re-encoded version if it is actually smaller.
+    return out.length < src.length ? out : src;
+  } catch {
+    return src;
+  }
+}
+
 function ImageUploadField({
   label,
   value,
@@ -2232,6 +2306,8 @@ function ImageUploadField({
   recommendedHeight,
   maxFileSizeMb,
   supportedFormats,
+  compressMaxWidth,
+  compressQuality,
 }: {
   label: string;
   value: string;
@@ -2241,25 +2317,34 @@ function ImageUploadField({
   recommendedHeight?: number;
   maxFileSizeMb?: number;
   supportedFormats?: string;
+  /** When set, raster uploads are downscaled to this width and re-compressed. */
+  compressMaxWidth?: number;
+  compressQuality?: number;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     if (maxFileSizeMb && file.size > maxFileSizeMb * 1024 * 1024) {
       toast(`"${label}" file is too large. Max size is ${maxFileSizeMb} MB.`, 'error');
-      e.target.value = '';
+      input.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const result = ev.target?.result;
-      if (typeof result === 'string') onChange(result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      let dataUrl = await fileToDataUrl(file);
+      // Compress raster images (skip SVG to preserve the vector) to keep the
+      // saved payload small so multiple images save reliably.
+      if (compressMaxWidth && !file.type.includes('svg')) {
+        dataUrl = await downscaleDataUrl(dataUrl, compressMaxWidth, compressQuality);
+      }
+      onChange(dataUrl);
+    } catch {
+      toast(`Could not read "${label}". Please try a different file.`, 'error');
+    }
     // Reset so selecting the same file again still fires onChange
-    e.target.value = '';
+    input.value = '';
   };
 
   return (
