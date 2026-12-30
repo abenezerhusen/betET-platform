@@ -11,8 +11,9 @@ import {
   HomeGamesStrip,
   HomePopularGames,
 } from "@/components/HomeGames";
-import { Calendar as CalendarIcon, ChevronDown, ChevronUp } from "lucide-react";
+import { Calendar as CalendarIcon } from "lucide-react";
 import { OddsButton } from "@/components/OddsButton";
+import { MatchMarketView } from "@/components/MatchMarketView";
 import {
   sports as sportsCatalog,
   getSportForBackendKey,
@@ -254,39 +255,6 @@ function backendMatchToHome(row: sportsApi.SportsMatchRow): HomeMatch {
 // `selectedSport.bettingMarkets`, so adding new sports, markets, or odds is
 // purely a data-level change (no JSX or control-flow edits needed here).
 
-function TeamCrest() {
-  return (
-    <svg
-      viewBox="0 0 64 72"
-      className="w-14 h-16 drop-shadow-lg"
-      aria-hidden="true"
-    >
-      {/* Shield */}
-      <path
-        d="M32 2 L60 10 C60 34 52 58 32 70 C12 58 4 34 4 10 Z"
-        fill="#ffffff"
-        stroke="#e5e7eb"
-        strokeWidth="1.5"
-      />
-      {/* Soccer ball */}
-      <g transform="translate(32 34)">
-        <circle r="14" fill="#ffffff" stroke="#111827" strokeWidth="1.5" />
-        {/* Center pentagon */}
-        <polygon
-          points="0,-6 5.7,-1.85 3.53,5 -3.53,5 -5.7,-1.85"
-          fill="#111827"
-        />
-        {/* Outer pentagons (simple black accents) */}
-        <polygon points="0,-13.5 3.5,-9 -3.5,-9" fill="#111827" />
-        <polygon points="12.8,-4.2 9,1 6.2,-3.5" fill="#111827" />
-        <polygon points="-12.8,-4.2 -9,1 -6.2,-3.5" fill="#111827" />
-        <polygon points="7.9,10.8 4.2,7.2 8.7,5" fill="#111827" />
-        <polygon points="-7.9,10.8 -4.2,7.2 -8.7,5" fill="#111827" />
-      </g>
-    </svg>
-  );
-}
-
 export default function HomePage() {
   return (
     <Suspense fallback={null}>
@@ -325,11 +293,13 @@ function HomePageInner() {
   // button. Null when we're not viewing a league board.
   const [leagueBoardMatches, setLeagueBoardMatches] = useState<HomeMatch[]>([]);
   const [leagueBoardName, setLeagueBoardName] = useState<string | null>(null);
-  const [expandedSections, setExpandedSections] = useState<string[]>(["main", "toQualify", "matchResult", "1up", "2up"]);
   // Real markets for the currently opened fixture (fetched from /matches/:id).
   // Drives the detail panel's market list so the odds/markets shown match the
   // synced provider data instead of the static catalog placeholders.
   const [detailMarkets, setDetailMarkets] = useState<sportsApi.SportsMarket[]>([]);
+  // Full fixture detail for the opened match (status/score/minute) so the
+  // detail header can show a live scoreline when the fixture is in-play.
+  const [detail, setDetail] = useState<sportsApi.SportsMatchDetail | null>(null);
 
   // Pulled from `GET /api/sports/matches?status=upcoming`. Starts empty and
   // is populated exclusively from the provider — no mock snapshot. The list
@@ -436,6 +406,7 @@ function HomePageInner() {
     const matchId = selectedMatch?.id;
     if (!showDetailedView || !matchId) {
       setDetailMarkets([]);
+      setDetail(null);
       return;
     }
     let cancelled = false;
@@ -443,10 +414,16 @@ function HomePageInner() {
       sportsApi
         .getSportsMatch(String(matchId))
         .then((res) => {
-          if (!cancelled) setDetailMarkets(res.markets ?? []);
+          if (!cancelled) {
+            setDetailMarkets(res.markets ?? []);
+            setDetail(res);
+          }
         })
         .catch(() => {
-          if (!cancelled) setDetailMarkets([]);
+          if (!cancelled) {
+            setDetailMarkets([]);
+            setDetail(null);
+          }
         });
     void load();
     const t = setInterval(() => void load(), 30_000);
@@ -466,7 +443,6 @@ function HomePageInner() {
   ) => {
     setSelectedSport(sport);
     setSelectedLeague(fullLeagueName);
-    setExpandedSections(["main", ...sport.bettingMarkets.map((m) => m.key)]);
     setSidebarMatches([]);
     // "MORE MARKETS" flow: a tap on a specific fixture's "+N" button carries
     // that exact match as `preselect`. Open ONLY that match's detail — its full
@@ -643,12 +619,6 @@ function HomePageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  const toggleSection = (key: string) => {
-    setExpandedSections(prev =>
-      prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
-    );
-  };
-
   const handleSideBetsClick = (match: any) => {
     // Encode the open state in the URL so HOME/back returns to the feed.
     // Stash the tapped fixture so the load effect opens on it immediately.
@@ -752,7 +722,7 @@ function HomePageInner() {
                    enough room for the right panel on iPad/Nest Hub.
             xl+: fixed 420px to match the pre-existing desktop design. */}
         <aside
-          className="w-full md:w-[300px] lg:w-[360px] xl:w-[420px] flex-shrink-0 border-b md:border-b-0 md:border-r"
+          className="hidden md:block md:w-[220px] lg:w-[250px] xl:w-[280px] flex-shrink-0 md:border-r"
           style={{ background: "var(--mezzo-bg-primary)", borderColor: "var(--mezzo-border)" }}
         >
           <div className="p-3 flex items-center justify-between" style={{ background: "var(--mezzo-bg-tertiary)" }}>
@@ -862,206 +832,53 @@ function HomePageInner() {
           </div>
         </aside>
 
-        {/* Right Panel - Detailed Betting Markets */}
+        {/* Right Panel - Detailed Betting Markets (clean reference layout) */}
         <div className="flex-1 min-w-0" style={{ background: "var(--mezzo-bg-primary)" }}>
           <div className="overflow-auto max-h-[calc(100vh-120px)] md:h-[calc(100vh-120px)]">
-            {/* Football Field Visual */}
+            {/* Mobile back bar — the desktop league aside is hidden on phones,
+                so this gives the same "← Back" affordance to close the detail. */}
             <div
-              className="relative h-32 sm:h-40 md:h-44 overflow-hidden"
-              style={{
-                backgroundImage: "url('/soccer-field.png')",
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-                backgroundRepeat: "no-repeat",
-              }}
+              className="md:hidden flex items-center gap-2 px-3 py-2.5 border-b"
+              style={{ background: "var(--mezzo-bg-tertiary)", borderColor: "var(--mezzo-border)" }}
             >
-              {/* Subtle dark gradient for text readability */}
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0) 70%)",
+              <button
+                onClick={() => {
+                  loadedLeagueKeyRef.current = null;
+                  if (searchParams.toString()) router.replace(pathname);
+                  else {
+                    setShowDetailedView(false);
+                    setSidebarMatches([]);
+                    setSelectedMatch(null);
+                    setSelectedLeague("");
+                  }
                 }}
-              ></div>
-
-              {/* Team Crest Shields (home / away placeholders) */}
-              <div className="absolute inset-0 flex items-center justify-between px-4 sm:px-8 md:px-12 pointer-events-none">
-                <TeamCrest />
-                <TeamCrest />
-              </div>
-
-              <div className="absolute top-2 sm:top-3 left-2 sm:left-3 right-2 sm:right-auto z-10">
-                <div className="flex items-center gap-2 text-xs mb-1">
-                  <img src={selectedMatch.leagueFlag} alt="" className="w-4 h-3 rounded-sm" />
-                  <span className="text-[var(--mezzo-accent-green)] font-semibold drop-shadow truncate">{selectedMatch.league}</span>
-                </div>
-                <div className="text-white font-bold text-xs sm:text-sm drop-shadow truncate">{selectedMatch.homeTeam} V {selectedMatch.awayTeam}</div>
-              </div>
+                className="inline-flex items-center gap-1 text-sm text-gray-300 hover:text-white"
+              >
+                ← Back
+              </button>
             </div>
 
-            {/* Betting Markets */}
-            <div className="p-3 space-y-2">
-              {/* MAIN Section */}
-              <div className="rounded overflow-hidden" style={{ background: "var(--mezzo-bg-secondary)" }}>
-                <button
-                  onClick={() => toggleSection("main")}
-                  className="w-full flex items-center justify-between px-3 py-2.5 font-bold text-sm"
-                >
-                  <span>MAIN</span>
-                  {expandedSections.includes("main") ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                </button>
-
-                {expandedSections.includes("main") && (
-                  <div className="px-3 pb-3 space-y-2">
-                    {/* MAIN shows only the headline match-result with REAL
-                        odds. Catalog placeholder mains (To Qualify / 1UP / 2UP)
-                        are never shown — the full real market book renders
-                        below from the provider feed. */}
-                    {selectedSport.bettingMarkets
-                      .filter(m => m.inMain && m.hasMainOdds)
-                      .map((market) => (
-                      <div key={market.key}>
-                        <button
-                          onClick={() => toggleSection(market.key)}
-                          className="w-full flex items-center justify-between py-1.5 text-sm"
-                        >
-                          <div className="flex items-center gap-1">
-                            <span className="font-semibold">{market.name}</span>
-                            {market.hasInfo && (
-                              <svg className="w-3.5 h-3.5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-2h2v2zm0-4H9V5h2v4z"/>
-                              </svg>
-                            )}
-                          </div>
-                          {expandedSections.includes(market.key) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
-
-                        {expandedSections.includes(market.key) && (
-                          <div className={`grid ${
-                            (market.options && market.options.length === 2) ||
-                            (market.hasMainOdds && !selectedSport.hasDraw)
-                              ? 'grid-cols-2' : 'grid-cols-3'
-                          } gap-2 mt-1`}>
-                            {market.hasMainOdds ? (
-                              <>
-                                {selectedSport.mainSelections.map((sel) => {
-                                  const value =
-                                    sel.pick === "home" ? selectedMatch.odds.home
-                                    : sel.pick === "draw" ? selectedMatch.odds.draw
-                                    : selectedMatch.odds.away;
-                                  const selId =
-                                    sel.pick === "home" ? selectedMatch.selectionIds?.home
-                                    : sel.pick === "draw" ? selectedMatch.selectionIds?.draw
-                                    : selectedMatch.selectionIds?.away;
-                                  return (
-                                    <OddsButton
-                                      key={sel.code}
-                                      homeTeam={selectedMatch.homeTeam}
-                                      awayTeam={selectedMatch.awayTeam}
-                                      league={selectedMatch.league}
-                                      date={selectedMatch.date}
-                                      time={selectedMatch.time}
-                                      market={market.name}
-                                      selection={sel.code}
-                                      odds={value}
-                                      selectionId={selId ?? undefined}
-                                      eventId={selectedMatch.eventId ?? selectedMatch.id}
-                                      marketId={selectedMatch.marketId ?? undefined}
-                                      className="py-2 rounded text-center hover:opacity-80 transition-opacity"
-                                      style={{ background: "var(--mezzo-bg-tertiary)" }}
-                                    >
-                                      <div className="text-[10px] text-gray-400">{sel.code}</div>
-                                      <div className="font-bold text-[var(--mezzo-accent-green)]">{Number.isFinite(value) ? value.toFixed(2) : "—"}</div>
-                                    </OddsButton>
-                                  );
-                                })}
-                              </>
-                            ) : market.options?.map((option, idx) => (
-                              <OddsButton
-                                key={idx}
-                                homeTeam={selectedMatch.homeTeam}
-                                awayTeam={selectedMatch.awayTeam}
-                                league={selectedMatch.league}
-                                date={selectedMatch.date}
-                                time={selectedMatch.time}
-                                market={market.name}
-                                selection={option.label}
-                                odds={option.odd}
-                                className="py-2 rounded text-center hover:opacity-80 transition-opacity"
-                                style={{ background: "var(--mezzo-bg-tertiary)" }}
-                              >
-                                <div className="text-[10px] text-gray-400">{option.label}</div>
-                                <div className="font-bold text-[var(--mezzo-accent-green)]">{option.odd.toFixed(2)}</div>
-                              </OddsButton>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Other Markets — REAL synced market book when available, so the
-                  odds/markets match the provider (same as every betting site).
-                  Falls back to the catalog layout only before odds sync. */}
-              {detailMarkets.length > 0
-                ? detailMarkets
-                    // Match Result already shown in MAIN above.
-                    .filter((mk) => mk.name !== "Full Time Result" && mk.name !== "Match Result")
-                    .map((mk) => {
-                      const n = mk.selections.length;
-                      const cols = n === 2 ? "grid-cols-2" : n > 10 ? "grid-cols-4" : "grid-cols-3";
-                      return (
-                        <div key={String(mk.id)} className="rounded overflow-hidden" style={{ background: "var(--mezzo-bg-secondary)" }}>
-                          <button
-                            onClick={() => toggleSection(String(mk.id))}
-                            className="w-full flex items-center justify-between px-3 py-2.5 font-semibold text-sm"
-                          >
-                            <span>{mk.name}</span>
-                            {expandedSections.includes(String(mk.id)) ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                          </button>
-                          {expandedSections.includes(String(mk.id)) && n > 0 && (
-                            <div className="px-3 pb-3">
-                              <div className={`grid ${cols} gap-2`}>
-                                {mk.selections.map((option) => (
-                                  <OddsButton
-                                    key={String(option.id)}
-                                    homeTeam={selectedMatch.homeTeam}
-                                    awayTeam={selectedMatch.awayTeam}
-                                    league={selectedMatch.league}
-                                    date={selectedMatch.date}
-                                    time={selectedMatch.time}
-                                    market={mk.name}
-                                    selection={option.name}
-                                    odds={Number(option.odds)}
-                                    selectionId={String(option.id)}
-                                    marketId={String(mk.id)}
-                                    eventId={selectedMatch.id ? String(selectedMatch.id) : undefined}
-                                    className="py-2 rounded text-center hover:opacity-80 transition-opacity"
-                                    style={{ background: "var(--mezzo-bg-tertiary)" }}
-                                  >
-                                    <div className="text-[10px] text-gray-400">{option.name}</div>
-                                    <div className="font-bold text-[var(--mezzo-accent-green)]">{Number(option.odds).toFixed(2)}</div>
-                                  </OddsButton>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                : (
-                  // No mock fallback: the real market book is being fetched
-                  // live from the provider for this fixture.
-                  <div
-                    className="rounded px-3 py-6 text-center text-sm text-gray-400"
-                    style={{ background: "var(--mezzo-bg-secondary)" }}
-                  >
-                    Loading live markets…
-                  </div>
-                )}
-            </div>
+            <MatchMarketView
+              homeTeam={selectedMatch.homeTeam}
+              awayTeam={selectedMatch.awayTeam}
+              league={selectedMatch.league}
+              leagueFlag={selectedMatch.leagueFlag}
+              date={selectedMatch.date}
+              time={selectedMatch.time}
+              status={detail?.status}
+              homeScore={detail?.home_score}
+              awayScore={detail?.away_score}
+              minute={detail?.minute}
+              markets={detailMarkets}
+              eventId={
+                selectedMatch.eventId
+                  ? String(selectedMatch.eventId)
+                  : selectedMatch.id
+                  ? String(selectedMatch.id)
+                  : undefined
+              }
+              loading={detailMarkets.length === 0}
+            />
           </div>
         </div>
 
@@ -1069,6 +886,7 @@ function HomePageInner() {
       </div>
     );
   }
+
 
   return (
     <div className="flex min-h-[calc(100vh-120px)]">
@@ -1117,27 +935,32 @@ function HomePageInner() {
                       style={{ background: "linear-gradient(135deg, var(--mezzo-accent-green) 0%, var(--mezzo-accent-yellow) 100%)" }}
                     />
                   )}
-                  <div className="absolute inset-0 flex items-center px-3 sm:px-6 md:px-8 gap-3 bg-black/20">
-                    <div className="min-w-0">
-                      <h2 className="text-base sm:text-xl md:text-3xl font-bold text-white mb-1 sm:mb-2 leading-tight drop-shadow">
-                        {banner.title}
-                      </h2>
-                      {banner.description && (
-                        <p className="text-[11px] sm:text-sm md:text-lg text-white/90 leading-tight drop-shadow">
-                          {banner.description}
-                        </p>
-                      )}
-                      {banner.cta_url && (
-                        <a
-                          href={banner.cta_url}
-                          className="mt-1 sm:mt-2 inline-block text-xs sm:text-sm font-semibold px-3 py-1 rounded text-black"
-                          style={{ background: "var(--mezzo-accent-yellow)" }}
-                        >
-                          Bet Now
-                        </a>
-                      )}
+                  {/* Text overlay — only for promo-style banners that carry a
+                      description or CTA. Complete artwork banners (image only)
+                      render clean, with no scrim or redundant caption. */}
+                  {(banner.description || banner.cta_url) && (
+                    <div className="absolute inset-0 flex items-center px-3 sm:px-6 md:px-8 gap-3 bg-black/20">
+                      <div className="min-w-0">
+                        <h2 className="text-base sm:text-xl md:text-3xl font-bold text-white mb-1 sm:mb-2 leading-tight drop-shadow">
+                          {banner.title}
+                        </h2>
+                        {banner.description && (
+                          <p className="text-[11px] sm:text-sm md:text-lg text-white/90 leading-tight drop-shadow">
+                            {banner.description}
+                          </p>
+                        )}
+                        {banner.cta_url && (
+                          <a
+                            href={banner.cta_url}
+                            className="mt-1 sm:mt-2 inline-block text-xs sm:text-sm font-semibold px-3 py-1 rounded text-black"
+                            style={{ background: "var(--mezzo-accent-yellow)" }}
+                          >
+                            Bet Now
+                          </a>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
               {/* Dot indicators */}
@@ -1277,10 +1100,33 @@ function TimeFilterBar({
   visible,
 }: TimeFilterBarProps) {
   const filterOptions: { key: TimeFilter; label: string }[] = [
+    { key: "week", label: "This Week" },
     { key: "today", label: "Today" },
     { key: "tomorrow", label: "Tomorrow" },
-    { key: "week", label: "This Week" },
   ];
+
+  // Named upcoming days: the 5 days AFTER tomorrow (today+2 … today+6),
+  // each labelled by its weekday name (e.g. "Friday"). Selecting one drives
+  // the existing single-day "calendar" filter with that day's ISO date, so no
+  // new filtering logic is needed. Computed once per mount (stable for the day).
+  const dayOptions = useMemo(() => {
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const opts: { iso: string; label: string }[] = [];
+    for (let i = 2; i <= 6; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate(),
+      ).padStart(2, "0")}`;
+      opts.push({ iso, label: d.toLocaleDateString(undefined, { weekday: "long" }) });
+    }
+    return opts;
+  }, []);
+  const dayIsoSet = useMemo(() => new Set(dayOptions.map((o) => o.iso)), [dayOptions]);
+  // The Calendar ("pick date") button owns any custom date that is NOT one of
+  // the named-day presets above.
+  const calendarIsCustom = value === "calendar" && !!calendarDate && !dayIsoSet.has(calendarDate);
 
   const dateInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1332,21 +1178,45 @@ function TimeFilterBar({
         );
       })}
 
+      {/* Named upcoming days (Friday, Saturday, …) — each selects that single
+          day via the existing "calendar" day filter. */}
+      {dayOptions.map((opt) => {
+        const active = value === "calendar" && calendarDate === opt.iso;
+        return (
+          <button
+            key={opt.iso}
+            type="button"
+            onClick={() => {
+              onCalendarChange(opt.iso);
+              onChange("calendar");
+            }}
+            className="shrink-0 px-3 py-1.5 rounded text-xs font-semibold transition-colors"
+            style={{
+              background: active
+                ? "var(--mezzo-accent-yellow)"
+                : "var(--mezzo-bg-tertiary)",
+              color: active ? "#000" : "#d1d5db",
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+
       <button
         type="button"
         onClick={openDatePicker}
         className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer"
         style={{
-          background:
-            value === "calendar"
-              ? "var(--mezzo-accent-yellow)"
-              : "var(--mezzo-bg-tertiary)",
-          color: value === "calendar" ? "#000" : "#d1d5db",
+          background: calendarIsCustom
+            ? "var(--mezzo-accent-yellow)"
+            : "var(--mezzo-bg-tertiary)",
+          color: calendarIsCustom ? "#000" : "#d1d5db",
         }}
       >
         <CalendarIcon className="w-3.5 h-3.5" />
         <span>
-          {value === "calendar" && calendarDate
+          {calendarIsCustom
             ? new Date(calendarDate).toLocaleDateString(undefined, {
                 day: "2-digit",
                 month: "short",
