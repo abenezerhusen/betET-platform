@@ -106,6 +106,12 @@ router.get(
       // slip with "Match has already started".
       if (status === 'scheduled') {
         filters.push(`ev.starts_at > now()`);
+      } else if (status === 'live') {
+        // A genuinely in-play fixture kicked off recently. Exclude stale
+        // 'live' rows — seed/demo data or events the provider never closed
+        // out — so they can never surface on the live board/rail. 24h is a
+        // safe upper bound for any real in-play event.
+        filters.push(`ev.starts_at > now() - interval '24 hours'`);
       }
       if (q.type === 'express' || q.is_featured === true) {
         filters.push(`ev.is_featured = true`);
@@ -430,7 +436,10 @@ router.get(
            FROM sports_events ev
           WHERE tenant_id = $1
             AND status IN ('live','scheduled')
-            AND (status = 'live' OR starts_at > now())
+            AND (
+              (status = 'live' AND starts_at > now() - interval '24 hours')
+              OR (status = 'scheduled' AND starts_at > now())
+            )
             ${PROVIDER_ONLY ? `AND (metadata ? 'provider_event_id')` : ''}
             AND EXISTS (
               SELECT 1 FROM sports_markets m
