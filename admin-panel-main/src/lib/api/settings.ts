@@ -327,7 +327,8 @@ export const updateTopBonusBar = (v: TopBonusBarConfig) =>
 /* Big Wins — scrolling recent-winners ticker on the user-panel games page. */
 export interface BigWinItem {
   id?: string;
-  username: string;
+  /** Raw winner phone (e.g. "251911223390"); masked to 2519******90 on display. */
+  phone: string;
   amount: string;
   game?: string;
   is_active?: boolean;

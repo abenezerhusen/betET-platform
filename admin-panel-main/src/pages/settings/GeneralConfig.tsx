@@ -83,6 +83,19 @@ const defaultBigWins: settingsApi.BigWinsConfig = {
   items: [],
 };
 
+/**
+ * Mask a winner phone for display, e.g. "251911223390" -> "2519******90".
+ * Keeps the first 4 and last 2 digits, masking the middle. Leaves an
+ * already-masked or too-short value untouched.
+ */
+const maskWinnerPhone = (raw: string): string => {
+  const s = (raw ?? '').trim();
+  if (!s || s.includes('*')) return s;
+  const digits = s.replace(/\D/g, '');
+  if (digits.length <= 6) return s;
+  return `${digits.slice(0, 4)}${'*'.repeat(digits.length - 6)}${digits.slice(-2)}`;
+};
+
 /** Spec event codes for the SMS Config tab. Each toggle controls whether
  *  the backend's `sendSmsBestEffort` fires when the matching event occurs. */
 const SMS_EVENT_OPTIONS: Array<{ code: string; label: string }> = [
@@ -160,7 +173,7 @@ export function GeneralConfig() {
   const [newBonusImage, setNewBonusImage] = useState('');
   const [newBonusCta, setNewBonusCta] = useState('');
   const [bigWins, setBigWins] = useState<settingsApi.BigWinsConfig>(defaultBigWins);
-  const [newWinUser, setNewWinUser] = useState('');
+  const [newWinPhone, setNewWinPhone] = useState('');
   const [newWinAmount, setNewWinAmount] = useState('');
   const [newWinGame, setNewWinGame] = useState('');
   const [topBets, setTopBets] = useState<settingsApi.TopBetEntry[]>([]);
@@ -1767,12 +1780,16 @@ export function GeneralConfig() {
           {/* Add a new winner */}
           <div className="border-t pt-4 space-y-3">
             <h4 className="text-sm font-semibold text-gray-700">Add a winner</h4>
+            <p className="text-xs text-gray-500">
+              Enter the full phone number — it is shown masked on the games page
+              (e.g. <code>251911223390</code> appears as <code>2519******90</code>).
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <Field
-                label="Username"
-                value={newWinUser}
-                onChange={setNewWinUser}
-                placeholder="e.g. Ban***"
+                label="Phone number"
+                value={newWinPhone}
+                onChange={setNewWinPhone}
+                placeholder="e.g. 251911223390"
               />
               <Field
                 label="Amount"
@@ -1789,8 +1806,8 @@ export function GeneralConfig() {
             </div>
             <button
               onClick={() => {
-                if (!newWinUser.trim() || !newWinAmount.trim()) {
-                  toast('Username and amount are required.', 'error');
+                if (!newWinPhone.trim() || !newWinAmount.trim()) {
+                  toast('Phone number and amount are required.', 'error');
                   return;
                 }
                 void persistBigWins({
@@ -1799,7 +1816,7 @@ export function GeneralConfig() {
                     ...(bigWins.items ?? []),
                     {
                       id: `bw-${Date.now()}`,
-                      username: newWinUser.trim(),
+                      phone: newWinPhone.trim(),
                       amount: newWinAmount.trim(),
                       game: newWinGame.trim() || undefined,
                       is_active: true,
@@ -1807,7 +1824,7 @@ export function GeneralConfig() {
                     },
                   ],
                 });
-                setNewWinUser('');
+                setNewWinPhone('');
                 setNewWinAmount('');
                 setNewWinGame('');
               }}
@@ -1859,7 +1876,7 @@ export function GeneralConfig() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium text-gray-800 truncate">
-                          {item.username}{' '}
+                          {maskWinnerPhone(item.phone)}{' '}
                           <span className="font-normal text-gray-500">won</span>{' '}
                           <span className="text-amber-600 font-semibold">{item.amount}</span>
                         </div>

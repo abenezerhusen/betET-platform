@@ -256,7 +256,7 @@ const topBonusBarSchema = z
  * toggle, scroll speed and the ordered winner entries. */
 const bigWinItemSchema = z.object({
   id: z.string().trim().min(1).max(120).optional(),
-  username: z.string().trim().min(1).max(60),
+  phone: z.string().trim().min(1).max(40), // raw winner phone, e.g. "251911223390"; masked on display
   amount: z.string().trim().min(1).max(40), // free-form, e.g. "41,200.00" or "ETB 41,200"
   game: z.string().trim().max(120).optional(),
   is_active: z.boolean().optional(),

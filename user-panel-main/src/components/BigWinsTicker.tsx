@@ -15,18 +15,32 @@ import { publicConfigApi } from "@/lib/api";
 import type { BigWinItem } from "@/lib/api/publicConfig";
 
 // Placeholder winners shown until the admin configures the Big Wins list.
+// Phones are stored raw and masked for display (see maskPhone).
 const MOCK_WINNERS: BigWinItem[] = [
-  { username: "Ban***", amount: "ETB 41,200.00", game: "Lucky Keno" },
-  { username: "Hab***", amount: "ETB 12,500.00", game: "Aviator" },
-  { username: "Sol***", amount: "ETB 8,750.00", game: "Hit Slot" },
-  { username: "Mek***", amount: "ETB 22,000.00", game: "JetX" },
-  { username: "Tig***", amount: "ETB 5,300.00", game: "Crash X" },
-  { username: "Abe***", amount: "ETB 63,400.00", game: "Chicken Road 2" },
-  { username: "Yon***", amount: "ETB 3,900.00", game: "Bingo Star" },
-  { username: "Sel***", amount: "ETB 17,800.00", game: "Hot to Burn" },
-  { username: "Dan***", amount: "ETB 9,150.00", game: "Fast Keno" },
-  { username: "Kal***", amount: "ETB 28,600.00", game: "2021 Hit Slot" },
+  { phone: "251911223390", amount: "ETB 41,200.00", game: "Lucky Keno" },
+  { phone: "251912556621", amount: "ETB 12,500.00", game: "Aviator" },
+  { phone: "251913778812", amount: "ETB 8,750.00", game: "Hit Slot" },
+  { phone: "251914009945", amount: "ETB 22,000.00", game: "JetX" },
+  { phone: "251915334477", amount: "ETB 5,300.00", game: "Crash X" },
+  { phone: "251916220088", amount: "ETB 63,400.00", game: "Chicken Road 2" },
+  { phone: "251917665534", amount: "ETB 3,900.00", game: "Bingo Star" },
+  { phone: "251918112276", amount: "ETB 17,800.00", game: "Hot to Burn" },
+  { phone: "251919447760", amount: "ETB 9,150.00", game: "Fast Keno" },
+  { phone: "251910889923", amount: "ETB 28,600.00", game: "2021 Hit Slot" },
 ];
+
+/**
+ * Mask a winner phone for display, e.g. "251911223390" -> "2519******90".
+ * Keeps the first 4 and last 2 digits, masking the middle. Leaves an
+ * already-masked or too-short value untouched.
+ */
+function maskPhone(raw: string): string {
+  const s = (raw ?? "").trim();
+  if (!s || s.includes("*")) return s;
+  const digits = s.replace(/\D/g, "");
+  if (digits.length <= 6) return s;
+  return `${digits.slice(0, 4)}${"*".repeat(digits.length - 6)}${digits.slice(-2)}`;
+}
 
 export function BigWinsTicker() {
   const [items, setItems] = useState<BigWinItem[]>([]);
@@ -41,7 +55,7 @@ export function BigWinsTicker() {
         .then((cfg) => {
           if (cancelled) return;
           const active = (cfg?.items ?? [])
-            .filter((it) => it && it.is_active !== false && it.username && it.amount)
+            .filter((it) => it && it.is_active !== false && it.phone && it.amount)
             .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
           setItems(active);
           setEnabled(cfg?.enabled === true);
@@ -110,10 +124,10 @@ export function BigWinsTicker() {
         <div className="big-wins-track" style={{ animationDuration: `${speed}s` }}>
           {loop.map((w, i) => (
             <span
-              key={`${w.id ?? w.username}-${i}`}
+              key={`${w.id ?? w.phone}-${i}`}
               className="inline-flex items-center gap-1.5 px-5 whitespace-nowrap text-xs"
             >
-              <span className="font-semibold text-white/90">{w.username}</span>
+              <span className="font-semibold text-white/90">{maskPhone(w.phone)}</span>
               <span className="text-gray-400">won</span>
               <span className="font-bold text-amber-300">{w.amount}</span>
               {w.game && <span className="text-gray-400">on {w.game}</span>}
