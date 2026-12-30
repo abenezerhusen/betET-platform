@@ -6,8 +6,6 @@ import { Input } from "@/components/ui/input";
 import {
   Search,
   Play,
-  Maximize2,
-  Minimize2,
   ArrowLeft,
 } from "lucide-react";
 import * as gamesApi from "@/lib/api/games";
@@ -24,8 +22,6 @@ import {
   goldenRaceConfigured,
   goldenRaceThumbnail,
 } from "@/lib/goldenRace";
-
-type ViewMode = "expanded" | "compact";
 
 /**
  * Unified game record rendered in the lobby. Internal-engine games come
@@ -172,7 +168,6 @@ export default function GamesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedProvider, setSelectedProvider] = useState<string>("all");
   const [activeGame, setActiveGame] = useState<LobbyCard | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>("compact");
   const [searchInput, setSearchInput] = useState("");
   const [searchApplied, setSearchApplied] = useState("");
   const [externalLaunch, setExternalLaunch] = useState<{
@@ -340,10 +335,10 @@ export default function GamesPage() {
   // any remaining providers (Golden Race, catalogue) so nothing is dropped.
   const sections = buildProviderSections(filteredGames);
 
+  // The games lobby always uses the compact grid (the Expanded/Compact toggle
+  // was removed — compact is permanent).
   const gridClass =
-    viewMode === "expanded"
-      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-      : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3";
+    "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3";
 
   const openRealPlay = async (game: LobbyCard) => {
     // All games play against the user's single wallet balance, so the
@@ -626,48 +621,9 @@ export default function GamesPage() {
 
         {!activeGame ? (
           <div className="p-4">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center mb-4">
               <div className="text-sm text-gray-400">
                 {loading ? "Loading…" : `${filteredGames.length} game${filteredGames.length === 1 ? "" : "s"}`}
-              </div>
-              <div
-                className="inline-flex items-center rounded-lg p-1"
-                style={{ background: "var(--mezzo-bg-tertiary)" }}
-                role="group"
-                aria-label="Game card size"
-              >
-                <button
-                  type="button"
-                  onClick={() => setViewMode("expanded")}
-                  aria-pressed={viewMode === "expanded"}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
-                  style={{
-                    background:
-                      viewMode === "expanded"
-                        ? "var(--mezzo-accent-green)"
-                        : "transparent",
-                    color: viewMode === "expanded" ? "#000" : "#d1d5db",
-                  }}
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Expanded</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("compact")}
-                  aria-pressed={viewMode === "compact"}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
-                  style={{
-                    background:
-                      viewMode === "compact"
-                        ? "var(--mezzo-accent-green)"
-                        : "transparent",
-                    color: viewMode === "compact" ? "#000" : "#d1d5db",
-                  }}
-                >
-                  <Minimize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Compact</span>
-                </button>
               </div>
             </div>
 
@@ -688,25 +644,16 @@ export default function GamesPage() {
                       </span>
                     </h2>
                     <div className={gridClass}>
-                      {section.games.map((game) =>
-                        viewMode === "expanded" ? (
-                          <ExpandedGameCard
-                            key={game.key}
-                            game={game}
-                            // Tapping the thumbnail launches the game directly
-                            // (same auth/wallet/iframe flow as the Play button).
-                            onOpen={() => void openRealPlay(game)}
-                            onPlayReal={() => void openRealPlay(game)}
-                          />
-                        ) : (
-                          <CompactGameCard
-                            key={game.key}
-                            game={game}
-                            onOpen={() => void openRealPlay(game)}
-                            onPlayReal={() => void openRealPlay(game)}
-                          />
-                        ),
-                      )}
+                      {section.games.map((game) => (
+                        <CompactGameCard
+                          key={game.key}
+                          game={game}
+                          // Tapping the thumbnail launches the game directly
+                          // (same auth/wallet/iframe flow as the Play button).
+                          onOpen={() => void openRealPlay(game)}
+                          onPlayReal={() => void openRealPlay(game)}
+                        />
+                      ))}
                     </div>
                   </section>
                 ))}
@@ -812,76 +759,6 @@ interface GameCardProps {
   game: LobbyCard;
   onOpen: () => void;
   onPlayReal: () => void;
-}
-
-function ExpandedGameCard({ game, onOpen, onPlayReal }: GameCardProps) {
-  const thumb = game.thumbnail_url;
-  const playable =
-    game.source === "internal" ||
-    game.source === "external" ||
-    game.source === "golden_race" ||
-    Boolean(game.catalogRow?.is_iframe && game.catalogRow?.iframe_url);
-  return (
-    <div
-      className="group relative rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-[1.02] shadow-lg"
-      style={{ background: "var(--mezzo-bg-secondary)" }}
-      onClick={onOpen}
-    >
-      <div className="aspect-[3/2] relative">
-        <img
-          src={thumb}
-          alt={game.name}
-          onError={handleThumbError}
-          loading="lazy"
-          className="w-full h-full object-cover"
-        />
-        <span
-          className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-          style={{
-            background: "rgba(0,0,0,0.55)",
-            color: "#fff",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          {typeLabel(game.type)}
-        </span>
-        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 flex-wrap px-2">
-          <button
-            type="button"
-            className="px-5 py-2 rounded-full flex items-center gap-2 text-black font-semibold text-sm"
-            style={{ background: "var(--mezzo-accent-green)" }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onPlayReal();
-            }}
-            disabled={!playable}
-          >
-            <Play className="w-4 h-4" />
-            Play
-          </button>
-        </div>
-      </div>
-      <div className="p-4 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold text-base truncate">{game.name}</h3>
-          <p className="text-xs text-gray-400 truncate">{game.provider}</p>
-        </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onPlayReal();
-          }}
-          disabled={!playable}
-          aria-label={`Play ${game.name}`}
-          className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-transform hover:scale-110 disabled:opacity-40"
-          style={{ background: "var(--mezzo-accent-green)" }}
-        >
-          <Play className="w-4 h-4 text-black" />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function CompactGameCard({ game, onOpen, onPlayReal }: GameCardProps) {
