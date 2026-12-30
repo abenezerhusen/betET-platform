@@ -9,9 +9,13 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Gift, ChevronRight } from "lucide-react";
 import { publicConfigApi } from "@/lib/api";
 import type { TopBonusBarItem } from "@/lib/api/publicConfig";
+
+// Where the strip (and its arrow) navigates when an item has no explicit CTA.
+const DEFAULT_CTA = "/promotions";
 
 export function TopBonusBar() {
   const [items, setItems] = useState<TopBonusBarItem[]>([]);
@@ -78,42 +82,66 @@ export function TopBonusBar() {
     >
       {items.map((item, i) => {
         const active = i === idx;
-        const inner = (
-          <>
-            <Gift className="w-5 h-5 shrink-0 text-amber-400" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <div className="text-[13px] sm:text-sm font-bold text-amber-300 truncate leading-tight">
-                {item.title}
-              </div>
-              {item.subtitle && (
-                <div className="text-[11px] sm:text-xs text-white/75 truncate leading-tight">
-                  {item.subtitle}
-                </div>
-              )}
-            </div>
+        const href = item.cta_url || DEFAULT_CTA;
+        const hasText = Boolean(item.title || item.subtitle);
+        const cls = `absolute inset-0 transition-opacity duration-500 ${
+          active ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`;
+        return (
+          <Link
+            key={item.id ?? i}
+            href={href}
+            aria-label={item.title || "Promotions"}
+            className={cls}
+          >
+            {/* Full-bleed banner image fills the entire strip. */}
             {item.image_url && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={item.image_url}
                 alt=""
-                className="h-full w-auto max-w-[70px] sm:max-w-[90px] object-contain shrink-0"
+                className="absolute inset-0 w-full h-full object-cover"
                 aria-hidden="true"
               />
             )}
-            <ChevronRight className="w-5 h-5 shrink-0 text-white/60" aria-hidden="true" />
-          </>
-        );
-        const cls = `absolute inset-0 flex items-center gap-2 sm:gap-3 px-3 sm:px-4 transition-opacity duration-500 ${
-          active ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`;
-        return item.cta_url ? (
-          <a key={item.id ?? i} href={item.cta_url} className={cls}>
-            {inner}
-          </a>
-        ) : (
-          <div key={item.id ?? i} className={cls}>
-            {inner}
-          </div>
+            {/* Left scrim so overlaid text stays readable on top of artwork. */}
+            {item.image_url && hasText && (
+              <div
+                className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent"
+                aria-hidden="true"
+              />
+            )}
+
+            <div className="absolute inset-0 flex items-center gap-2 sm:gap-3 px-3 sm:px-4">
+              {hasText && (
+                <>
+                  <Gift
+                    className="w-5 h-5 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] sm:text-sm font-bold text-amber-300 truncate leading-tight">
+                      {item.title}
+                    </div>
+                    {item.subtitle && (
+                      <div className="text-[11px] sm:text-xs text-white/75 truncate leading-tight">
+                        {item.subtitle}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+              {/* Spacer pushes the arrow to the right for image-only items. */}
+              {!hasText && <span className="flex-1" aria-hidden="true" />}
+              {/* Padded, always-tappable arrow (navigates with the link). */}
+              <span className="shrink-0 -mr-1 flex items-center justify-center p-1.5 rounded-full">
+                <ChevronRight
+                  className="w-5 h-5 text-white drop-shadow"
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+          </Link>
         );
       })}
 
