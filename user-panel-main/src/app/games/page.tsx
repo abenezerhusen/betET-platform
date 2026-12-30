@@ -64,7 +64,7 @@ const THUMB_FALLBACK = "/play-core-logo.png";
 // Games page is grouped into provider sections, shown in this exact order.
 // "1Birr Games" collects the internal engine games; the external BetConstruct
 // studios each surface as their own provider via /api/games/external/list.
-const INTERNAL_SECTION = "1Birr Games";
+const INTERNAL_SECTION = "Top Games";
 const EXTERNAL_SECTION_ORDER = [
   "Pascal Games",
   "Kiss Games",

@@ -34,7 +34,6 @@ import {
   Hash,
   MoreHorizontal,
   Radio,
-  PlayCircle,
   Trophy,
   Ticket,
   Gift,
@@ -50,11 +49,12 @@ type NavItem = {
 // "FAST KENO" shortened to "KENO" to match the mockup's phone layout.
 const primaryItems: NavItem[] = [
   { name: "HOME", href: "/", icon: HomeIcon },
+  { name: "LIVE", href: "/live", icon: Radio },
   { name: "GAMES", href: "/games", icon: Gamepad2 },
   { name: "AVIATOR", href: "/games?play=aviator", icon: Plane },
+  { name: "KENO", href: "/games?play=fast-keno", icon: Hash },
   // Golden Race (Virtual Sports) replaces JetX in the same position.
   { name: "GOLDEN RACE", href: "/games?play=golden-race", icon: Trophy },
-  { name: "KENO", href: "/games?play=fast-keno", icon: Hash },
 ];
 
 // "MORE" surfaces the same secondary destinations the desktop header's
@@ -62,9 +62,6 @@ const primaryItems: NavItem[] = [
 const moreItems: NavItem[] = [
   { name: "PROMOTIONS", href: "/promotions", icon: Gift },
   { name: "SPORT", href: "/sport", icon: Radio },
-  { name: "LIVE", href: "/live", icon: Radio },
-  { name: "LIVE GAMES", href: "/live-games", icon: PlayCircle },
-  { name: "VIRTUAL SPORTS", href: "/virtual-sports", icon: Trophy },
   { name: "COUPON CHECK", href: "/coupon-check", icon: Ticket },
 ];
 
@@ -81,6 +78,15 @@ function iconForNavLabel(label: string): NavItem["icon"] {
   if (key.includes("live")) return Radio;
   if (key.includes("ticket") || key.includes("coupon")) return Ticket;
   return MoreHorizontal;
+}
+
+// Nav items that use the real game artwork (from /public/games) instead of a
+// generic line icon. Returns the image src, or null to fall back to the icon.
+function navThumbFor(label: string): string | null {
+  const key = label.toLowerCase();
+  if (key.includes("aviator")) return "/games/aviator.png";
+  if (key.includes("keno")) return "/games/fast-keno-nav.jpg";
+  return null;
 }
 
 export default function MobileMainNavTabs() {
@@ -188,7 +194,20 @@ export default function MobileMainNavTabs() {
                 }}
                 aria-current={active ? "page" : undefined}
               >
-                <Icon className="w-5 h-5" />
+                <span className="relative inline-flex">
+                  {navThumbFor(item.name) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={navThumbFor(item.name)!} alt="" className="w-5 h-5 object-cover rounded-[3px]" />
+                  ) : (
+                    <Icon className="w-5 h-5" />
+                  )}
+                  {item.name === "LIVE" && (
+                    <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-2 w-2" aria-hidden="true">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] font-semibold tracking-wider">
                   {item.name}
                 </span>

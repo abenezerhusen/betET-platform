@@ -652,7 +652,7 @@ export function Betslip({ onClose }: BetslipProps = {}) {
           ${mobileOpen ? "translate-x-0" : "translate-x-full"}
           xl:z-auto xl:w-80 xl:max-w-none xl:translate-x-0 xl:transition-none
           flex-shrink-0 border-l flex flex-col min-h-0 h-dvh max-h-dvh
-          xl:sticky xl:top-[120px] xl:self-start xl:h-[calc(100vh-120px)] xl:max-h-none overflow-y-auto xl:overflow-hidden
+          xl:sticky xl:top-[120px] xl:self-start xl:h-[calc(100vh-120px)] xl:max-h-none overflow-y-auto xl:overflow-y-auto
           overscroll-contain safe-area-inset
         `}
         style={{
@@ -673,7 +673,7 @@ export function Betslip({ onClose }: BetslipProps = {}) {
       {/* Betslip Tabs */}
       <div
         className="border-b flex shrink-0 items-center justify-between px-2"
-        style={{ borderColor: "var(--mezzo-border)", background: "#1a1a2e" }}
+        style={{ borderColor: "var(--mezzo-border)", background: "var(--mezzo-bg-secondary)" }}
       >
         <div className="flex">
           {[1, 2, 3].map((tab) => (
@@ -729,8 +729,8 @@ export function Betslip({ onClose }: BetslipProps = {}) {
         // Desktop (`xl+`): keeps the original layout — bet list scrolls
         // internally while the action footer stays pinned.
         <div
-          className="flex flex-col xl:flex-1 xl:min-h-0 xl:overflow-hidden"
-          style={{ background: "#1a1a2e" }}
+          className="flex flex-col xl:flex-1"
+          style={{ background: "var(--mezzo-bg-secondary)" }}
         >
           {/* Toggle Controls */}
           <div className="shrink-0 p-3 space-y-2">
@@ -754,12 +754,12 @@ export function Betslip({ onClose }: BetslipProps = {}) {
           {/* Bet Items — `min-h-0` pairs with the parent's `min-h-0` so
               the scroll actually clips and the action buttons below
               stay pinned. */}
-          <div className="px-3 pb-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+          <div className="px-3 pb-3 xl:flex-1 xl:min-h-[9rem] xl:overflow-y-auto xl:overscroll-contain">
             {bets.map((bet, idx) => (
               <div
                 key={bet.id}
                 className="p-3 rounded mb-2 relative group"
-                style={{ background: "#2a2a4a" }}
+                style={{ background: "var(--mezzo-bg-tertiary)" }}
               >
                 <button
                   onClick={() => removeBet(bet.id)}
@@ -821,7 +821,7 @@ export function Betslip({ onClose }: BetslipProps = {}) {
                       applyStake(n);
                     }
                   }}
-                  className="w-full px-3 py-3 rounded bg-[#2a2a4a] border border-gray-700 text-white text-lg font-semibold outline-none focus:border-purple-500 transition-colors"
+                  className="w-full px-3 py-3 rounded bg-[var(--mezzo-bg-tertiary)] border border-gray-700 text-white text-lg font-semibold outline-none focus:border-purple-500 transition-colors"
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex flex-col">
                   <button
@@ -896,7 +896,7 @@ export function Betslip({ onClose }: BetslipProps = {}) {
               {showBonus && (
                 <div className="mt-3 space-y-2 text-sm">
                   {totalBetAmount >= 2 && (
-                    <div className="p-2 rounded" style={{ background: "#2a2a4a" }}>
+                    <div className="p-2 rounded" style={{ background: "var(--mezzo-bg-tertiary)" }}>
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-gray-400">Accumulator Bonus</span>
                         <span className="text-xs font-bold text-[var(--mezzo-accent-green)]">+{bonusAmount.toFixed(0)} ETB ({currentBonus}%)</span>
@@ -989,7 +989,7 @@ export function Betslip({ onClose }: BetslipProps = {}) {
       ) : (
         <div
           className="flex flex-col xl:flex-1 xl:min-h-0 xl:overflow-hidden"
-          style={{ background: "#1a1a2e" }}
+          style={{ background: "var(--mezzo-bg-secondary)" }}
         >
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
             <p className="text-gray-400 text-sm">

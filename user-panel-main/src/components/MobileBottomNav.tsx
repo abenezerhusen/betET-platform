@@ -22,7 +22,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home as HomeIcon,
-  Trophy,
+  Users,
   ClipboardList,
   Menu as MenuIcon,
   Receipt,
@@ -103,22 +103,22 @@ export default function MobileBottomNav() {
           )}
         </Link>
 
-        {/* Sports */}
+        {/* Affiliate (Sports remains available in the MORE menu) */}
         <Link
-          href="/sport"
-          aria-label="Sports"
-          aria-current={isActive("/sport") ? "page" : undefined}
+          href="/affiliate"
+          aria-label="Affiliate"
+          aria-current={isActive("/affiliate") ? "page" : undefined}
           className={tabBase}
         >
-          <Trophy
+          <Users
             className={iconBase}
-            style={{ color: tabColor(isActive("/sport")) }}
+            style={{ color: tabColor(isActive("/affiliate")) }}
           />
           <span
             className={labelBase}
-            style={{ color: tabColor(isActive("/sport")) }}
+            style={{ color: tabColor(isActive("/affiliate")) }}
           >
-            Sports
+            Affiliate
           </span>
         </Link>
 

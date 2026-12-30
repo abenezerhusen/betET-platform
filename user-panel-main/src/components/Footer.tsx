@@ -42,7 +42,7 @@ const DEFAULT_SPORTS_LINKS = [
 const DEFAULT_FOOTER_TEXT =
   "Ethiopia's modern sports betting platform. Bet on football, basketball, and more. Fast payouts, secure accounts.";
 const DEFAULT_SUPPORT_EMAIL = "support@1birr.bet";
-const DEFAULT_TELEGRAM = "https://t.me/1birr_support";
+const DEFAULT_TELEGRAM = "https://t.me/bet_1birr";
 const DEFAULT_18_PLUS_TEXT = "18+ Only";
 
 export function Footer() {

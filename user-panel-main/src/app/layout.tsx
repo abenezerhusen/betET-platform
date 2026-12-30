@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import MobileSportsSidebar from "@/components/MobileSportsSidebar";
+import TelegramButton from "@/components/TelegramButton";
 import { BetProvider } from "@/context/BetContext";
 import { FavoritesProvider } from "@/context/FavoritesContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -78,6 +79,8 @@ export default function RootLayout({
                   Rendered globally so users can drill into a league from
                   any page, just like the desktop left sidebar allows. */}
               <MobileSportsSidebar />
+              {/* Floating Telegram contact button (links to @bet_1birr). */}
+              <TelegramButton />
             </FavoritesProvider>
           </BetProvider>
         </AuthProvider>

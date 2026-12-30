@@ -36,7 +36,6 @@ import {
   Home,
   Radio,
   Gamepad2,
-  PlayCircle,
   Trophy,
   Gift,
   Ticket,
@@ -65,11 +64,12 @@ import {
 
 const DEFAULT_MAIN_NAV_ITEMS = [
   { name: "HOME", href: "/" },
+  { name: "LIVE", href: "/live" },
   { name: "GAMES", href: "/games" },
   { name: "AVIATOR", href: "/games?play=aviator" },
+  { name: "FAST KENO", href: "/games?play=fast-keno" },
   // Golden Race (Virtual Sports) replaces JetX in the same nav position.
   { name: "GOLDEN RACE", href: "/games?play=golden-race" },
-  { name: "FAST KENO", href: "/games?play=fast-keno" },
   { name: "PROMOTIONS", href: "/promotions" },
 ];
 
@@ -85,9 +85,6 @@ const DEFAULT_MORE_NAV_ITEMS = [
       { name: "Results", href: "/sport/results" },
     ],
   },
-  { name: "LIVE", href: "/live", icon: Radio },
-  { name: "LIVE GAMES", href: "/live-games", icon: PlayCircle },
-  { name: "VIRTUAL SPORTS", href: "/virtual-sports", icon: Trophy },
   { name: "COUPON CHECK", href: "/coupon-check", icon: Ticket },
 ];
 
@@ -104,6 +101,15 @@ function iconForNavLabel(label: string) {
   if (key.includes("live")) return Radio;
   if (key.includes("ticket") || key.includes("coupon")) return Ticket;
   return MoreHorizontal;
+}
+
+// Nav items that use the real game artwork (from /public/games) instead of a
+// generic line icon. Returns the image src, or null to fall back to the icon.
+function navThumbFor(label: string): string | null {
+  const key = label.toLowerCase();
+  if (key.includes("aviator")) return "/games/aviator.png";
+  if (key.includes("keno")) return "/games/fast-keno-nav.jpg";
+  return null;
 }
 
 const loginSchema = z.object({
@@ -989,21 +995,35 @@ export function Header() {
       )}
 
       {/* Desktop Navigation - Hidden on mobile */}
-      <nav className="hidden lg:flex items-center justify-center px-8 py-0" style={{ background: "#000" }}>
-        <div className="flex items-center gap-2">
+      <nav className="hidden lg:flex items-center justify-center px-4 py-0" style={{ background: "#000" }}>
+        <div className="flex items-center gap-1">
           {mainNavItems.map((item) => {
             const Icon = iconForNavLabel(item.name);
+            const thumb = navThumbFor(item.name);
             const isActive = pathname === item.href;
 
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 px-6 xl:px-8 py-2.5 transition-colors ${
+                className={`flex flex-col items-center justify-center gap-0.5 px-3 xl:px-4 py-2.5 transition-colors ${
                   isActive ? "text-[var(--mezzo-accent-yellow)]" : "text-gray-300 hover:text-white"
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <span className="relative inline-flex">
+                  {thumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={thumb} alt="" className="w-5 h-5 object-cover rounded-[3px]" />
+                  ) : (
+                    <Icon className="w-5 h-5" />
+                  )}
+                  {item.name === "LIVE" && (
+                    <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-2 w-2" aria-hidden="true">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] font-semibold tracking-wider">{item.name}</span>
               </Link>
             );
@@ -1013,7 +1033,7 @@ export function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex flex-col items-center justify-center gap-0.5 px-6 xl:px-8 py-2.5 transition-colors text-gray-300 hover:text-white"
+                className="flex flex-col items-center justify-center gap-0.5 px-3 xl:px-4 py-2.5 transition-colors text-gray-300 hover:text-white"
               >
                 <MoreHorizontal className="w-5 h-5" />
                 <span className="text-[10px] font-semibold tracking-wider">MORE</span>

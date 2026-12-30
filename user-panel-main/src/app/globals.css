@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --mezzo-bg-primary: #0f0f23;
-  --mezzo-bg-secondary: #1a1a2e;
-  --mezzo-bg-tertiary: #16213e;
-  --mezzo-accent-green: #a8e063;
-  --mezzo-accent-yellow: #ffc107;
-  --mezzo-border: #2a2a3e;
-  --mezzo-hover: #252540;
+  --mezzo-bg-primary: #0a0f24;    /* Background — dark navy */
+  --mezzo-bg-secondary: #141b36;  /* Betting cards — slightly lighter navy */
+  --mezzo-bg-tertiary: #1b2444;   /* Odds pills / inputs — lighter navy */
+  --mezzo-accent-green: #2dff80;  /* Selected odds / Place Bet / winnings — neon green */
+  --mezzo-accent-yellow: #ffc107; /* Betslip tabs / highlights (unchanged) */
+  --mezzo-border: #223052;        /* Navy border */
+  --mezzo-hover: #1a2340;         /* Navy hover */
 }
 
 /* Left-sidebar row: flag/icon → name (truncated) → chevron, all on one line */
