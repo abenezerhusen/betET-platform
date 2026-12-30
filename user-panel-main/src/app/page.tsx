@@ -481,17 +481,31 @@ function HomePageInner() {
       .sort((a, b) => b[1] - a[1])
       .map(([full]) => full);
   }, [sportMatches]);
-  // "Top Leagues" = the curated top leagues for the selected sport (admin
-  // config / built-in defaults). If a sport has no curated list, fall back to
-  // its busiest leagues so "Top Leagues" is still meaningful for every sport.
-  const topLeagueSet = useMemo(() => {
+  // Curated top leagues for the selected sport (admin config / built-in
+  // defaults — the SAME list the left sidebar's "Top Leagues" shows).
+  const sportTopLeagues = useMemo(() => {
     const sportNorm = normKey(selectedSport.key);
-    const curated = topLeagueDefs
+    return topLeagueDefs
       .filter((t) => normKey(t.sport) === sportNorm)
-      .map((t) => normKey(t.full));
-    if (curated.length > 0) return new Set(curated);
-    return new Set(leagueChips.slice(0, 6).map(normKey));
-  }, [topLeagueDefs, selectedSport, leagueChips]);
+      .map((t) => t.full);
+  }, [topLeagueDefs, selectedSport]);
+  // The league chips shown next to "All Leagues" / "Top Leagues" ARE the
+  // curated top leagues (matching the sidebar). Sports with no curated list
+  // fall back to the leagues present in their loaded matches so the row isn't
+  // empty.
+  const displayLeagues = sportTopLeagues.length > 0 ? sportTopLeagues : leagueChips;
+  // "Top Leagues" filter = any of those curated leagues (busiest-leagues
+  // fallback for sports without a curated list).
+  const topLeagueSet = useMemo(
+    () =>
+      new Set(
+        (sportTopLeagues.length > 0
+          ? sportTopLeagues
+          : leagueChips.slice(0, 6)
+        ).map(normKey),
+      ),
+    [sportTopLeagues, leagueChips],
+  );
   const boardMatches = useMemo(() => {
     let rows = sportMatches;
     if (leagueFilter === LEAGUE_TOP) {
@@ -1162,7 +1176,7 @@ function HomePageInner() {
             leagues available for the selected sport; selecting one narrows the
             board. "All Leagues" / "Top Leagues" are the two quick filters. */}
         <HomeLeagueFilter
-          leagues={leagueChips}
+          leagues={displayLeagues}
           value={leagueFilter}
           onSelect={setLeagueFilter}
         />
