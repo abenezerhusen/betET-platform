@@ -14,6 +14,7 @@ import {
 import { Calendar as CalendarIcon } from "lucide-react";
 import { OddsButton } from "@/components/OddsButton";
 import { MatchMarketView } from "@/components/MatchMarketView";
+import { HomeLiveRail } from "@/components/HomeLiveRail";
 import {
   sports as sportsCatalog,
   getSportForBackendKey,
@@ -1033,6 +1034,9 @@ function HomePageInner() {
           total={upcomingMatches.length}
           visible={upcomingFeed.length}
         />
+        {/* Horizontal LIVE NOW strip — directly below the date filter. Shows
+            only when live fixtures exist; hidden otherwise. */}
+        <HomeLiveRail />
         <div>
           {upcomingFeed.length === 0 ? (
             <EmptyRow />
