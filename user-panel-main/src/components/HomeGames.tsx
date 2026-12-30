@@ -226,10 +226,12 @@ export function HomeGamesStrip({
     >
       <div className="flex items-center justify-between gap-3 px-3 pt-3">
         <h2 className="shrink-0 text-sm sm:text-base font-bold text-white">Games</h2>
-        {/* Big Wins ticker fills the empty space between the title and See All.
-            Compact inline variant; only shown from sm up where there is room,
-            so the mobile header layout is untouched. */}
-        <div className="hidden sm:block flex-1 min-w-0">
+        {/* Big Wins ticker fills the empty space between the title and See All,
+            on mobile and desktop alike. Compact inline variant; flex-1 + min-w-0
+            lets it take the middle gap and shrink on narrow screens (the marquee
+            is overflow-hidden, so it stays within whatever width it gets). The
+            title and See All stay shrink-0 so they are never squeezed. */}
+        <div className="flex-1 min-w-0">
           <BigWinsTicker compact />
         </div>
         <SeeAllButton />
