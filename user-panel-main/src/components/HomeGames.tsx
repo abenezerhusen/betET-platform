@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { Play, ArrowRight } from "lucide-react";
 import * as gamesApi from "@/lib/api/games";
 import { publicConfigApi } from "@/lib/api";
+import { BigWinsTicker } from "@/components/BigWinsTicker";
 import type {
   GameThumbnailOverride,
   PopularGameEntry,
@@ -223,8 +224,14 @@ export function HomeGamesStrip({
       className="border-b"
       style={{ background: "var(--mezzo-bg-secondary)", borderColor: "var(--mezzo-border)" }}
     >
-      <div className="flex items-center justify-between px-3 pt-3">
-        <h2 className="text-sm sm:text-base font-bold text-white">Games</h2>
+      <div className="flex items-center justify-between gap-3 px-3 pt-3">
+        <h2 className="shrink-0 text-sm sm:text-base font-bold text-white">Games</h2>
+        {/* Big Wins ticker fills the empty space between the title and See All.
+            Compact inline variant; only shown from sm up where there is room,
+            so the mobile header layout is untouched. */}
+        <div className="hidden sm:block flex-1 min-w-0">
+          <BigWinsTicker compact />
+        </div>
         <SeeAllButton />
       </div>
       <div className="flex gap-2.5 px-3 pt-2 pb-3 overflow-x-auto hide-scrollbar">

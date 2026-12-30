@@ -42,7 +42,15 @@ function maskPhone(raw: string): string {
   return `${digits.slice(0, 4)}${"*".repeat(digits.length - 6)}${digits.slice(-2)}`;
 }
 
-export function BigWinsTicker() {
+export function BigWinsTicker({
+  compact = false,
+  className = "",
+}: {
+  /** Slim inline variant (e.g. in the home Games header): tighter padding,
+   *  a self-contained rounded border instead of the full-width border-y. */
+  compact?: boolean;
+  className?: string;
+} = {}) {
   const [items, setItems] = useState<BigWinItem[]>([]);
   const [enabled, setEnabled] = useState<boolean | null>(null); // null = not loaded yet
   const [speed, setSpeed] = useState(40);
@@ -98,7 +106,9 @@ export function BigWinsTicker() {
 
   return (
     <div
-      className="relative flex items-stretch overflow-hidden border-y"
+      className={`relative flex items-stretch overflow-hidden ${
+        compact ? "rounded-md border h-7" : "border-y"
+      } ${className}`}
       style={{
         background: "var(--mezzo-bg-secondary)",
         borderColor: "var(--mezzo-border)",
@@ -107,14 +117,23 @@ export function BigWinsTicker() {
     >
       {/* Fixed label on the left — winners disappear behind it. */}
       <div
-        className="shrink-0 z-10 flex items-center gap-1.5 px-3 py-2 border-r"
+        className={`shrink-0 z-10 flex items-center border-r ${
+          compact ? "gap-1 px-2" : "gap-1.5 px-3 py-2"
+        }`}
         style={{
           background: "var(--mezzo-bg-tertiary)",
           borderColor: "var(--mezzo-border)",
         }}
       >
-        <Trophy className="w-4 h-4 text-amber-400" aria-hidden="true" />
-        <span className="text-xs font-extrabold tracking-wide text-amber-300 whitespace-nowrap">
+        <Trophy
+          className={`${compact ? "w-3 h-3" : "w-4 h-4"} text-amber-400`}
+          aria-hidden="true"
+        />
+        <span
+          className={`${
+            compact ? "text-[10px]" : "text-xs"
+          } font-extrabold tracking-wide text-amber-300 whitespace-nowrap`}
+        >
           BIG WINS
         </span>
       </div>
@@ -125,7 +144,9 @@ export function BigWinsTicker() {
           {loop.map((w, i) => (
             <span
               key={`${w.id ?? w.phone}-${i}`}
-              className="inline-flex items-center gap-1.5 px-5 whitespace-nowrap text-xs"
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap ${
+                compact ? "px-3 text-[11px]" : "px-5 text-xs"
+              }`}
             >
               <span className="font-semibold text-white/90">{maskPhone(w.phone)}</span>
               <span className="text-gray-400">won</span>
