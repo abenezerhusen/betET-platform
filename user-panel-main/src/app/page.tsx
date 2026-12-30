@@ -1260,7 +1260,10 @@ function HomeSportsNav({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search team / league"
-            className="w-36 bg-transparent text-xs text-white placeholder-gray-500 outline-none"
+            // Inline outline/box-shadow:none overrides the global yellow
+            // `*:focus-visible` ring for this field only (no focus highlight).
+            style={{ outline: "none", boxShadow: "none" }}
+            className="w-36 bg-transparent text-xs text-white placeholder-gray-500 outline-none focus:outline-none focus-visible:outline-none"
           />
           <button
             type="button"
@@ -1348,16 +1351,24 @@ function HomeLeagueFilter({ leagues, value, onSelect }: HomeLeagueFilterProps) {
 
   return (
     <div
-      className="flex items-center gap-2 px-3 py-2 overflow-x-auto hide-scrollbar border-b"
+      className="flex items-start gap-2 px-3 py-2 border-b"
       style={{
         background: "var(--mezzo-bg-primary)",
         borderColor: "var(--mezzo-border)",
       }}
     >
-      {chip("all", LEAGUE_ALL, "All Leagues", value === LEAGUE_ALL)}
-      {leagues.length > 1 &&
-        chip("top", LEAGUE_TOP, "Top Leagues", value === LEAGUE_TOP)}
-      {leagues.map((full) => chip(full, full, labelFor(full), value === full))}
+      {/* Quick filters stacked — "All Leagues" above "Top Leagues". */}
+      <div className="flex flex-col items-start gap-2 shrink-0">
+        {chip("all", LEAGUE_ALL, "All Leagues", value === LEAGUE_ALL)}
+        {leagues.length > 0 &&
+          chip("top", LEAGUE_TOP, "Top Leagues", value === LEAGUE_TOP)}
+      </div>
+      {/* Available leagues for the selected sport — wrap to fill the space. */}
+      {leagues.length > 0 && (
+        <div className="flex flex-wrap content-start gap-2 min-w-0">
+          {leagues.map((full) => chip(full, full, labelFor(full), value === full))}
+        </div>
+      )}
     </div>
   );
 }
