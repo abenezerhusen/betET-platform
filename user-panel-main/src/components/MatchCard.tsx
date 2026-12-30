@@ -234,7 +234,7 @@ export function MatchCard({
           <div className="flex items-start justify-between gap-3 lg:flex-1 lg:min-w-0">
             <div
               className="flex-1 min-w-0 cursor-pointer"
-              onClick={handleMatchClick}
+              onClick={handleSideBets}
             >
               <div className="flex items-center gap-2 mb-0.5">
                 <span className="text-sm font-medium text-white truncate">{homeTeam}</span>
