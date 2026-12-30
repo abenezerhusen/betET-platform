@@ -231,6 +231,26 @@ const announcementConfigSchema = z
   })
   .passthrough();
 
+/* Top Bonus Bar — the slim auto-rotating promo strip shown above the header
+ * on the user panel. Persisted under general.top_bonus_bar as a single object
+ * carrying the master toggle, rotation interval and the ordered items. */
+const topBonusBarItemSchema = z.object({
+  id: z.string().trim().min(1).max(120).optional(),
+  title: z.string().trim().min(1).max(240),
+  subtitle: z.string().trim().max(240).optional(),
+  image_url: z.string().trim().max(2_000_000).optional(), // URL or base64 data URL
+  cta_url: z.string().trim().max(2048).optional(),
+  is_active: z.boolean().optional(),
+  display_order: z.number().int().nonnegative().optional(),
+});
+const topBonusBarSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    interval_seconds: z.number().int().min(2).max(120).optional(),
+    items: z.array(topBonusBarItemSchema).optional(),
+  })
+  .passthrough();
+
 const paymentConfigSchema = z
   .object({
     min_deposit_amount: z.number().nonnegative().optional(),
@@ -359,6 +379,10 @@ router.get('/sms', readBlockHandler('sms.provider.config'));
 
 router.get('/announcement', readBlockHandler('general.announcement'));
 router.put('/announcement', writeBlockHandler('general.announcement', announcementConfigSchema));
+
+router.get('/top-bonus-bar', readBlockHandler('general.top_bonus_bar'));
+router.put('/top-bonus-bar', writeBlockHandler('general.top_bonus_bar', topBonusBarSchema));
+router.post('/top-bonus-bar', writeBlockHandler('general.top_bonus_bar', topBonusBarSchema));
 
 router.put('/security', writeBlockHandler('security.config', securityConfigSchema));
 router.put('/general', writeBlockHandler('general.config', generalConfigSchema));

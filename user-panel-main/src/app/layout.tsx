@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Header } from "@/components/Header";
+import { TopBonusBar } from "@/components/TopBonusBar";
 import { Footer } from "@/components/Footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import MobileSportsSidebar from "@/components/MobileSportsSidebar";
@@ -67,6 +68,9 @@ export default function RootLayout({
               <PerformanceOptimizer />
               <MaintenanceOverlay />
               <AnnouncementPopup />
+              {/* Slim auto-rotating bonus strip above the header (admin-managed
+                  via general.top_bonus_bar; renders nothing when disabled). */}
+              <TopBonusBar />
               <Header />
               <main className="flex-1">{children}</main>
               <Footer />

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable } from '../../components/DataTable';
 import { TabGroup } from '../../components/TabGroup';
-import { Settings, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Settings, Plus, Save, Trash2, Upload, ArrowUp, ArrowDown } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import * as settingsApi from '../../lib/api/settings';
 import * as paymentMethodsApi from '../../lib/api/payment-methods';
@@ -69,6 +69,12 @@ const defaultAnnouncement: settingsApi.AnnouncementConfig = {
   button_text: '',
   button_url: '',
   frequency: 'session',
+};
+
+const defaultTopBonusBar: settingsApi.TopBonusBarConfig = {
+  enabled: false,
+  interval_seconds: 5,
+  items: [],
 };
 
 /** Spec event codes for the SMS Config tab. Each toggle controls whether
@@ -142,6 +148,11 @@ export function GeneralConfig() {
   const [activeTab, setActiveTab] = useState('company');
   const [general, setGeneral] = useState<settingsApi.GeneralConfig>(defaultGeneral);
   const [announcement, setAnnouncement] = useState<settingsApi.AnnouncementConfig>(defaultAnnouncement);
+  const [topBonusBar, setTopBonusBar] = useState<settingsApi.TopBonusBarConfig>(defaultTopBonusBar);
+  const [newBonusTitle, setNewBonusTitle] = useState('');
+  const [newBonusSubtitle, setNewBonusSubtitle] = useState('');
+  const [newBonusImage, setNewBonusImage] = useState('');
+  const [newBonusCta, setNewBonusCta] = useState('');
   const [topBets, setTopBets] = useState<settingsApi.TopBetEntry[]>([]);
   const [topMatches, setTopMatches] = useState<settingsApi.TopMatchEntry[]>([]);
   const [promotions, setPromotions] = useState<settingsApi.PromotionBanner[]>([]);
@@ -224,10 +235,11 @@ export function GeneralConfig() {
     if (!isAuth) return;
     setLoading(true);
     try {
-      const [generalRes, announcementRes, betsRes, matchesRes, promosRes, footerRes, thumbsRes, navbarRes, methodsRes, leaguesRes, popularRes, lobbyGamesRes] =
+      const [generalRes, announcementRes, topBonusBarRes, betsRes, matchesRes, promosRes, footerRes, thumbsRes, navbarRes, methodsRes, leaguesRes, popularRes, lobbyGamesRes] =
         await Promise.all([
           settingsApi.getGeneralConfig().catch(() => ({} as settingsApi.GeneralConfig)),
           settingsApi.getAnnouncementConfig().catch(() => ({} as settingsApi.AnnouncementConfig)),
+          settingsApi.getTopBonusBar().catch(() => ({} as settingsApi.TopBonusBarConfig)),
           settingsApi.listTopBets().catch(() => ({ items: [] })),
           settingsApi.listTopMatches().catch(() => ({ items: [] })),
           settingsApi.listPromotions().catch(() => ({ items: [] })),
@@ -243,6 +255,13 @@ export function GeneralConfig() {
         ]);
       setGeneral({ ...defaultGeneral, ...(generalRes ?? {}) });
       setAnnouncement({ ...defaultAnnouncement, ...(announcementRes ?? {}) });
+      setTopBonusBar({
+        ...defaultTopBonusBar,
+        ...(topBonusBarRes ?? {}),
+        items: Array.isArray(topBonusBarRes?.items)
+          ? topBonusBarRes.items.map((r, i) => ({ ...r, id: r.id || `tbb-${i}` }))
+          : [],
+      });
       const savedTopBets = (betsRes.items ?? []).map((r, i) => ({ ...r, id: r.id || `b-${i}` }));
       // Nothing saved yet → show the built-in defaults so the admin can see
       // and manage them; the first add/remove persists the whole list.
@@ -305,6 +324,31 @@ export function GeneralConfig() {
       const out = await settingsApi.updateAnnouncementConfig(announcement);
       setAnnouncement({ ...defaultAnnouncement, ...(out ?? announcement) });
       toast('Announcement popup saved.');
+    } catch (err) {
+      toast(`Save failed: ${(err as Error)?.message ?? err}`, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Persist the whole Top Bonus Bar config (toggle, interval and items).
+  // Items keep local-only `id`s for the table key; they round-trip fine.
+  const persistTopBonusBar = async (next: settingsApi.TopBonusBarConfig) => {
+    setSaving(true);
+    try {
+      const payload: settingsApi.TopBonusBarConfig = {
+        enabled: !!next.enabled,
+        interval_seconds: Math.min(120, Math.max(2, Number(next.interval_seconds) || 5)),
+        items: (next.items ?? []).map((it, i) => ({ ...it, display_order: i })),
+      };
+      const out = await settingsApi.updateTopBonusBar(payload);
+      const saved = out ?? payload;
+      setTopBonusBar({
+        ...defaultTopBonusBar,
+        ...saved,
+        items: (saved.items ?? []).map((r, i) => ({ ...r, id: r.id || `tbb-${i}` })),
+      });
+      toast('Top bonus bar saved.');
     } catch (err) {
       toast(`Save failed: ${(err as Error)?.message ?? err}`, 'error');
     } finally {
@@ -415,6 +459,7 @@ export function GeneralConfig() {
     { id: 'top-bets', label: 'Top Leagues' },
     { id: 'top-matches', label: 'Top Matches' },
     { id: 'announcement', label: 'Announcement Popup' },
+    { id: 'top-bonus-bar', label: 'Top Bonus Bar' },
     { id: 'sms', label: 'SMS Config' },
     { id: 'cashier', label: 'Cashier Config' },
     { id: 'hours', label: 'Operation Hours' },
@@ -1411,6 +1456,203 @@ export function GeneralConfig() {
               <Save className="h-4 w-4 mr-2" />
               {saving ? 'Saving...' : 'Save Announcement Popup'}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------------ */
+        /* Top Bonus Bar — slim auto-rotating promo strip above the header   */
+        /* ------------------------------------------------------------------ */}
+      {activeTab === 'top-bonus-bar' && (
+        <div className="bg-white rounded-lg shadow p-6 space-y-5">
+          <div>
+            <h3 className="text-base font-semibold text-gray-800">Top Bonus Bar</h3>
+            <p className="text-xs text-gray-500 mt-1">
+              A slim strip shown above the header on the user panel that auto-rotates through the
+              bonus items below. Turn it off and nothing shows. Saved to{' '}
+              <code>PUT /api/admin/settings/top-bonus-bar</code>.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <ToggleField
+              label="Enable Top Bonus Bar"
+              value={Boolean(topBonusBar.enabled)}
+              onChange={(v) => setTopBonusBar((p) => ({ ...p, enabled: v }))}
+            />
+            <Field
+              type="number"
+              label="Auto-switch interval (seconds)"
+              value={String(topBonusBar.interval_seconds ?? 5)}
+              onChange={(v) =>
+                setTopBonusBar((p) => ({ ...p, interval_seconds: Number(v || 5) }))
+              }
+              placeholder="5"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              onClick={() => void persistTopBonusBar(topBonusBar)}
+              disabled={saving}
+              className="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white disabled:bg-gray-300"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? 'Saving...' : 'Save On/Off & Interval'}
+            </button>
+          </div>
+
+          {/* Add a new item */}
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="text-sm font-semibold text-gray-700">Add a bonus item</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <Field
+                label="Title"
+                value={newBonusTitle}
+                onChange={setNewBonusTitle}
+                placeholder="e.g. Up to 100% Multibet Bonus"
+              />
+              <Field
+                label="Subtitle (optional)"
+                value={newBonusSubtitle}
+                onChange={setNewBonusSubtitle}
+                placeholder="e.g. Multi-bet boost · See all bonuses"
+              />
+            </div>
+            <ImageUploadField
+              label="Image (optional)"
+              value={newBonusImage}
+              onChange={setNewBonusImage}
+              placeholder="Upload a small graphic shown on the right (e.g. a gift)"
+              recommendedWidth={160}
+              recommendedHeight={96}
+              maxFileSizeMb={1}
+              supportedFormats="WEBP, PNG, JPG, SVG"
+            />
+            <Field
+              label="Link / CTA URL (optional)"
+              value={newBonusCta}
+              onChange={setNewBonusCta}
+              placeholder="e.g. /promotions"
+            />
+            <button
+              onClick={() => {
+                if (!newBonusTitle.trim()) {
+                  toast('A title is required.', 'error');
+                  return;
+                }
+                void persistTopBonusBar({
+                  ...topBonusBar,
+                  items: [
+                    ...(topBonusBar.items ?? []),
+                    {
+                      id: `tbb-${Date.now()}`,
+                      title: newBonusTitle.trim(),
+                      subtitle: newBonusSubtitle.trim() || undefined,
+                      image_url: newBonusImage.trim() || undefined,
+                      cta_url: newBonusCta.trim() || undefined,
+                      is_active: true,
+                      display_order: (topBonusBar.items ?? []).length,
+                    },
+                  ],
+                });
+                setNewBonusTitle('');
+                setNewBonusSubtitle('');
+                setNewBonusImage('');
+                setNewBonusCta('');
+              }}
+              className="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white"
+            >
+              <Plus className="h-4 w-4 mr-2" /> Add Item
+            </button>
+          </div>
+
+          {/* Existing items — reorder / toggle / remove */}
+          <div className="border-t pt-4 space-y-2">
+            <h4 className="text-sm font-semibold text-gray-700">
+              Items ({(topBonusBar.items ?? []).length}) — they rotate in this order
+            </h4>
+            {(topBonusBar.items ?? []).length === 0 ? (
+              <p className="text-xs text-gray-500">No items yet. Add one above.</p>
+            ) : (
+              <div className="divide-y rounded-md border">
+                {(topBonusBar.items ?? []).map((item, index) => {
+                  const items = topBonusBar.items ?? [];
+                  const move = (to: number) => {
+                    if (to < 0 || to >= items.length) return;
+                    const next = items.slice();
+                    const [m] = next.splice(index, 1);
+                    next.splice(to, 0, m);
+                    void persistTopBonusBar({ ...topBonusBar, items: next });
+                  };
+                  return (
+                    <div key={item.id ?? index} className="flex items-center gap-3 p-3">
+                      <div className="flex flex-col">
+                        <button
+                          onClick={() => move(index - 1)}
+                          disabled={index === 0 || saving}
+                          className="text-gray-500 disabled:text-gray-300 hover:text-gray-800"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => move(index + 1)}
+                          disabled={index === items.length - 1 || saving}
+                          className="text-gray-500 disabled:text-gray-300 hover:text-gray-800"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt=""
+                          className="h-9 w-14 object-contain rounded bg-gray-100 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-9 w-14 rounded bg-gray-100 shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-gray-800 truncate">
+                          {item.title}
+                        </div>
+                        {item.subtitle && (
+                          <div className="text-xs text-gray-500 truncate">{item.subtitle}</div>
+                        )}
+                        {item.cta_url && (
+                          <div className="text-[11px] text-blue-600 truncate">{item.cta_url}</div>
+                        )}
+                      </div>
+                      <label className="flex items-center gap-1 text-xs text-gray-600 shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={item.is_active !== false}
+                          onChange={(e) => {
+                            const next = items.slice();
+                            next[index] = { ...item, is_active: e.target.checked };
+                            void persistTopBonusBar({ ...topBonusBar, items: next });
+                          }}
+                        />
+                        Active
+                      </label>
+                      <button
+                        onClick={() =>
+                          void persistTopBonusBar({
+                            ...topBonusBar,
+                            items: items.filter((_, i) => i !== index),
+                          })
+                        }
+                        className="text-red-600 shrink-0"
+                        title="Remove"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

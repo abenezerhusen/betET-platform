@@ -122,6 +122,26 @@ export function listPromotionBanners(): Promise<{ items: PromotionBanner[] }> {
   return apiRequest<{ items: PromotionBanner[] }>('/api/public/promotions', { cacheTtl: LIST_TTL });
 }
 
+export interface TopBonusBarItem {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  image_url?: string;
+  cta_url?: string;
+  is_active?: boolean;
+  display_order?: number;
+}
+
+export interface TopBonusBarConfig {
+  enabled: boolean;
+  interval_seconds: number;
+  items: TopBonusBarItem[];
+}
+
+export function getTopBonusBar(): Promise<TopBonusBarConfig> {
+  return apiRequest<TopBonusBarConfig>('/api/public/top-bonus-bar', { cacheTtl: LIST_TTL });
+}
+
 export function getOperationHours(): Promise<OperationHoursPayload> {
   return apiRequest<OperationHoursPayload>('/api/public/operation-hours');
 }

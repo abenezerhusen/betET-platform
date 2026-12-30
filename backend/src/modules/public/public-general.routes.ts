@@ -316,6 +316,38 @@ router.get('/maintenance', async (req, res, next) => {
 });
 
 /**
+ * GET /api/public/top-bonus-bar
+ * Returns the slim auto-rotating promo strip config shown above the header on
+ * the user panel (Settings → General → Top Bonus Bar). Defaults to a disabled,
+ * empty config so the strip simply doesn't render until the admin turns it on.
+ */
+router.get('/top-bonus-bar', async (req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const tenantId = requireTenantId(req);
+    const value = await withTenantClient({ tenantId }, async (client) => {
+      const r = await client.query<{ value: unknown }>(
+        `SELECT value FROM settings WHERE tenant_id = $1 AND key = $2 LIMIT 1`,
+        [tenantId, 'general.top_bonus_bar']
+      );
+      return r.rows[0]?.value;
+    });
+    const cfg = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    const items = Array.isArray(cfg.items) ? cfg.items : [];
+    res.json({
+      enabled: cfg.enabled === true,
+      interval_seconds:
+        typeof cfg.interval_seconds === 'number' && cfg.interval_seconds >= 2
+          ? cfg.interval_seconds
+          : 5,
+      items,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/public/announcement
  * Returns the announcement/welcome popup config so the user panel can show
  * the promo modal on the home page. When disabled we still return the row

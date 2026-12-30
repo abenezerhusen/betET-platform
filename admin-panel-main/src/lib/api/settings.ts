@@ -304,6 +304,26 @@ export const getAnnouncementConfig = () =>
 export const updateAnnouncementConfig = (v: AnnouncementConfig) =>
   http.put<AnnouncementConfig>('/api/admin/settings/announcement', v);
 
+/* Top Bonus Bar — slim auto-rotating promo strip above the user-panel header. */
+export interface TopBonusBarItem {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  image_url?: string;
+  cta_url?: string;
+  is_active?: boolean;
+  display_order?: number;
+}
+export interface TopBonusBarConfig {
+  enabled: boolean;
+  interval_seconds: number;
+  items: TopBonusBarItem[];
+}
+export const getTopBonusBar = () =>
+  http.get<TopBonusBarConfig>('/api/admin/settings/top-bonus-bar');
+export const updateTopBonusBar = (v: TopBonusBarConfig) =>
+  http.put<TopBonusBarConfig>('/api/admin/settings/top-bonus-bar', v);
+
 /* Section 19 — Top Bets / Top Matches / Promotions list endpoints. */
 export const listTopBets = () =>
   http.get<{ items: TopBetEntry[] }>('/api/admin/settings/top-bets');
