@@ -389,7 +389,18 @@ export function GeneralConfig() {
   const persistPromotions = async (rows: settingsApi.PromotionBanner[]) => {
     setPromotions(rows);
     try {
-      await settingsApi.savePromotions(rows);
+      // Shrink any oversized base64 banner so several banners fit under the
+      // reverse-proxy body limit (otherwise the POST fails with "Failed to fetch").
+      const compressed = await Promise.all(
+        rows.map(async (r) => ({
+          ...r,
+          image_url:
+            r.image_url && r.image_url.startsWith('data:') && r.image_url.length > 150_000
+              ? await downscaleDataUrl(r.image_url, 1440, 0.85)
+              : r.image_url,
+        })),
+      );
+      await settingsApi.savePromotions(compressed);
     } catch (err) {
       toast(`Failed to save promotions: ${(err as Error)?.message ?? err}`, 'error');
     }
@@ -1810,6 +1821,8 @@ export function GeneralConfig() {
             recommendedHeight={360}
             maxFileSizeMb={3}
             supportedFormats="WEBP, JPG, PNG"
+            compressMaxWidth={1440}
+            compressQuality={0.85}
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input value={newPromoCta} onChange={(e) => setNewPromoCta(e.target.value)} placeholder="CTA URL (optional, e.g. /games)" className="rounded-md border-gray-300" />
