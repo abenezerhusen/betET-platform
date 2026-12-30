@@ -45,22 +45,21 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
 };
 
-// Primary items match the desktop header's `mainNavItems` list, with
-// "FAST KENO" shortened to "KENO" to match the mockup's phone layout.
+// Primary items match the desktop header's `mainNavItems` list. Aviator and
+// Fast Keno are intentionally NOT in the nav (they remain reachable from the
+// homepage game sections); Promotions takes the freed space.
 const primaryItems: NavItem[] = [
   { name: "HOME", href: "/", icon: HomeIcon },
   { name: "LIVE", href: "/live", icon: Radio },
   { name: "GAMES", href: "/games", icon: Gamepad2 },
-  { name: "AVIATOR", href: "/games?play=aviator", icon: Plane },
-  { name: "KENO", href: "/games?play=fast-keno", icon: Hash },
   // Golden Race (Virtual Sports) replaces JetX in the same position.
   { name: "GOLDEN RACE", href: "/games?play=golden-race", icon: Trophy },
+  { name: "PROMOTIONS", href: "/promotions", icon: Gift },
 ];
 
 // "MORE" surfaces the same secondary destinations the desktop header's
 // MORE dropdown already offers, so nothing is lost on mobile.
 const moreItems: NavItem[] = [
-  { name: "PROMOTIONS", href: "/promotions", icon: Gift },
   { name: "SPORT", href: "/sport", icon: Radio },
   { name: "COUPON CHECK", href: "/coupon-check", icon: Ticket },
 ];

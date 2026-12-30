@@ -66,8 +66,6 @@ const DEFAULT_MAIN_NAV_ITEMS = [
   { name: "HOME", href: "/" },
   { name: "LIVE", href: "/live" },
   { name: "GAMES", href: "/games" },
-  { name: "AVIATOR", href: "/games?play=aviator" },
-  { name: "FAST KENO", href: "/games?play=fast-keno" },
   // Golden Race (Virtual Sports) replaces JetX in the same nav position.
   { name: "GOLDEN RACE", href: "/games?play=golden-race" },
   { name: "PROMOTIONS", href: "/promotions" },
