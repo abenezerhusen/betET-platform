@@ -11,6 +11,27 @@ interface FilterOption {
   type?: 'text' | 'number' | 'select';
 }
 
+/**
+ * Mobile soft keyboards (especially Amharic/Arabic layouts and predictive
+ * text) silently inject INVISIBLE characters into text fields — zero-width
+ * spaces, a non-breaking space, BOM, or bidirectional marks. These survive
+ * `.trim()`, so a typed phone like "0924004654" is sent as
+ * "0924004654\u200B" and the server's exact text match finds nothing —
+ * which is why search worked on a laptop but came back empty on a phone.
+ *
+ * Stripping them is always safe: nobody ever intends to search for an
+ * invisible character, and normal letters/digits/spaces are untouched.
+ */
+function sanitizeFilterValue(v: string): string {
+  return v
+    // Normalize every Unicode space (incl. non-breaking) to a plain space.
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+    // Strip zero-width chars, BOM and bidirectional control marks.
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '')
+    // Strip ASCII / C1 control characters.
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, '');
+}
+
 interface FilterBarProps {
   startDate: Date;
   endDate: Date;
@@ -55,7 +76,7 @@ export function FilterBar({
               <input
                 type={filter.type}
                 value={filter.value}
-                onChange={(e) => filter.onChange(e.target.value)}
+                onChange={(e) => filter.onChange(sanitizeFilterValue(e.target.value))}
                 // Mobile browsers otherwise auto-capitalise, auto-correct or
                 // autofill (often reformatting phone numbers with spaces),
                 // which stops the reactive filters from matching. Turning
