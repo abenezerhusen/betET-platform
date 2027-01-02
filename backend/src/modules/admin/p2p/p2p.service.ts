@@ -646,14 +646,46 @@ export async function listDepositQueue(req: Request, q: ListDepositQueueQuery) {
            ${where}`,
         values
       );
+      // A legacy p2p_deposits row stays `pending` even after the Telebirr
+      // auto-matcher has already credited the SAME payment to a user (the
+      // matcher reconciles p2p_deposits → approved, but that bridge can miss
+      // a row, leaving a phantom "needs approval" entry for money that is
+      // already in a wallet). Surface such rows as `approved` so the admin
+      // queue matches reality. This is DISPLAY-ONLY: no write, no credit, and
+      // a row is only treated as approved when a REAL credit for its exact
+      // telebirr_ref exists (a `credited` telebirr_transactions row, or a
+      // p2p_deposit ledger entry). Genuinely-uncredited payments are left
+      // `pending` with their approve/reject actions intact.
       const rowsRes = await client.query(
         `SELECT d.id, d.tenant_id, d.amount, d.telebirr_ref AS reference, d.sender_phone,
-                d.sender_name, d.status, d.created_at,
+                d.sender_name,
+                CASE
+                  WHEN d.status = 'pending' AND (
+                    cred.credited_user_id IS NOT NULL
+                    OR EXISTS (
+                      SELECT 1 FROM transactions tr
+                       WHERE tr.tenant_id = d.tenant_id
+                         AND tr.reference = d.telebirr_ref
+                         AND tr.type = 'p2p_deposit'
+                    )
+                  ) THEN 'approved'
+                  ELSE d.status
+                END AS status,
+                d.created_at,
                 d.device_id AS agent_id, pd.label AS wallet,
-                d.user_id, u.email AS user_email, u.phone AS user_phone
+                COALESCE(d.user_id, cred.credited_user_id) AS user_id,
+                u.email AS user_email, u.phone AS user_phone
            FROM p2p_deposits d
            LEFT JOIN p2p_devices pd ON pd.id = d.device_id
-           LEFT JOIN users u ON u.id = d.user_id
+           LEFT JOIN LATERAL (
+             SELECT tt.user_id AS credited_user_id
+               FROM telebirr_transactions tt
+              WHERE tt.tenant_id = d.tenant_id
+                AND tt.telebirr_ref = d.telebirr_ref
+                AND tt.status = 'credited'
+              LIMIT 1
+           ) cred ON true
+           LEFT JOIN users u ON u.id = COALESCE(d.user_id, cred.credited_user_id)
            ${where}
          ORDER BY d.created_at DESC
          LIMIT $${i++} OFFSET $${i++}`,
