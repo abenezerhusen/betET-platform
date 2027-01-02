@@ -18,6 +18,7 @@ import type { GameThumbnailOverride } from "@/lib/api/publicConfig";
 import { BigWinsTicker } from "@/components/BigWinsTicker";
 import {
   GOLDEN_RACE,
+  GOLDEN_RACE_GAME_ID,
   goldenRaceLauncherUrl,
   goldenRaceConfigured,
   goldenRaceThumbnail,
@@ -224,9 +225,15 @@ export default function GamesPage() {
 
       const merged: LobbyCard[] = [];
 
-      // Golden Race (Virtual Sports) — a dedicated provider lobby entry that
-      // opens the official Single Lobby Launcher. Listed first so it's easy to
-      // find alongside the other providers.
+      // Golden Race (Virtual Sports) — a dedicated provider lobby entry, listed
+      // first so it's easy to find. When the backend SoftQuo provider is
+      // registered (Golden Race gameId 10100 surfaces in the external list), the
+      // tile launches through our seamless-wallet flow (/api/games/external/
+      // launch). If it isn't registered yet, it falls back to the legacy
+      // Single-Lobby-Launcher env-var path.
+      const softquoGoldenRace = (ext.games ?? []).find(
+        (g) => String(g.id) === GOLDEN_RACE_GAME_ID,
+      );
       merged.push({
         key: "golden-race",
         id: GOLDEN_RACE.id,
@@ -236,6 +243,7 @@ export default function GamesPage() {
         thumbnail_url: goldenRaceThumbnail(),
         source: "golden_race",
         internalSlug: GOLDEN_RACE.slug,
+        externalProviderId: softquoGoldenRace?.provider_id,
       });
 
       for (const g of lobby.all_games ?? []) {
@@ -255,6 +263,9 @@ export default function GamesPage() {
       }
 
       for (const g of ext.games ?? []) {
+        // The Golden Race product (10100) is surfaced by the branded tile above,
+        // so skip its raw external card to avoid a duplicate entry.
+        if (String(g.id) === GOLDEN_RACE_GAME_ID) continue;
         merged.push({
           key: `ext-${g.provider_id}-${g.id}`,
           id: g.id,
@@ -349,10 +360,34 @@ export default function GamesPage() {
       return;
     }
     if (game.source === "golden_race") {
-      // Open the OFFICIAL Golden Race Single Lobby Launcher. We never fabricate
-      // the URL — it comes from NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL (the value
-      // Golden Race provides). Until it's configured, tell the operator rather
-      // than loading a made-up URL.
+      // Preferred path: the backend SoftQuo provider is registered, so launch
+      // through our seamless-wallet flow. The backend mints a one-time session
+      // token and returns the signed Golden Race launcher URL.
+      if (game.externalProviderId) {
+        setLaunching(true);
+        try {
+          const res = await gamesApi.launchExternalGame({
+            provider_id: game.externalProviderId,
+            game_id: GOLDEN_RACE_GAME_ID,
+          });
+          setExternalLaunch({
+            sessionId: res.session_id,
+            launchUrl: res.launch_url,
+            name: GOLDEN_RACE.name,
+            provider: GOLDEN_RACE.provider,
+          });
+        } catch (err) {
+          window.alert(
+            err instanceof Error ? err.message : "Could not launch Golden Race"
+          );
+        } finally {
+          setLaunching(false);
+        }
+        return;
+      }
+      // Fallback (provider not registered yet): legacy Single Lobby Launcher
+      // from NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL. Until it's configured, tell
+      // the operator rather than loading a made-up URL.
       if (!goldenRaceConfigured()) {
         window.alert(
           "Golden Race launcher is not configured yet. Set NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL to the official Single Lobby Launcher URL."

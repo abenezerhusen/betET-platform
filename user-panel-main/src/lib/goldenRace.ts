@@ -29,6 +29,13 @@ export const GOLDEN_RACE = {
 export const GOLDEN_RACE_PLAY_KEY = GOLDEN_RACE.slug;
 export const GOLDEN_RACE_PLAY_HREF = `/games?play=${GOLDEN_RACE.slug}`;
 
+/**
+ * SoftQuo gameId for the Golden Race product (the single-lobby entry). Used to
+ * match the backend SoftQuo provider's game in the external list and to launch
+ * it through the seamless-wallet flow.
+ */
+export const GOLDEN_RACE_GAME_ID = "10100";
+
 /** Official Single Lobby Launcher URL (empty until the operator configures it). */
 export function goldenRaceLauncherUrl(): string {
   return (process.env.NEXT_PUBLIC_GOLDEN_RACE_LAUNCHER_URL ?? '').trim();
