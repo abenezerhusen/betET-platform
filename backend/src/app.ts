@@ -43,6 +43,9 @@ import externalGamesWebhookRoutes from './modules/webhooks/external-games.webhoo
 // Pascal Games (BetConstruct RGS) single-wallet endpoints (Authentication,
 // GetBalance, Withdraw, Deposit, WithdrawAndDeposit, Rollback).
 import betconstructWalletRoutes from './modules/games/betconstruct/betconstruct.routes';
+// Golden Race / Spinmatic (SoftQuo) seamless wallet endpoints
+// (login, balance, debit, credit, rollback, logout) — a separate provider.
+import softquoWalletRoutes from './modules/games/softquo/softquo.routes';
 import embedRoutes from './modules/public/embed.routes';
 import swaggerSpec from './swagger';
 // Importing the payments barrel registers TelebirrP2PProvider (and any
@@ -200,6 +203,11 @@ export function createApp(): Express {
   // segment), but we mount the dedicated path explicitly so the two never
   // collide.
   app.use('/hooks/betconstruct', betconstructWalletRoutes);
+  // Golden Race / Spinmatic (SoftQuo) wallet callbacks. SoftQuo calls
+  // {BACKEND_URL}/hooks/softquo/<action>. Two-segment paths fall through the
+  // generic /hooks/:provider router (single segment) to this dedicated one,
+  // exactly like the BetConstruct mount above.
+  app.use('/hooks/softquo', softquoWalletRoutes);
   // Section 15 — outbound iframe public endpoint for white-label clients.
   app.use('/', embedRoutes);
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

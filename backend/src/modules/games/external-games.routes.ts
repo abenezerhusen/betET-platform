@@ -28,6 +28,8 @@ import { logger } from '../../infrastructure/logger';
 import { tryAudit } from '../audit/audit.service';
 import { isBcConfig } from './betconstruct/betconstruct.config';
 import { buildBcLaunchUrl } from './betconstruct/betconstruct.launch';
+import { isSoftquoConfig, openSoftquoSecrets } from './softquo/softquo.config';
+import { buildSoftquoLaunchUrl } from './softquo/softquo.launch';
 
 const router = Router();
 
@@ -129,6 +131,54 @@ router.post(
             resource: 'external_game_sessions',
             resourceId: session.rows[0].id,
             payload: { provider: provider.name, game_id: body.game_id, kind: 'betconstruct' },
+            ip: req.ip ?? null,
+            userAgent: req.header('user-agent') ?? null,
+            status: 'success',
+          },
+          { bypassRls: true }
+        );
+        return {
+          session_id: session.rows[0].id,
+          session_token: launchToken,
+          launch_url: launchUrl,
+          provider: { id: provider.id, name: provider.name },
+          game_id: body.game_id,
+        };
+      }
+
+      // ---- Golden Race / Spinmatic (SoftQuo) branch --------------------------
+      // Like BetConstruct, SoftQuo has no upstream /launch call: we build the
+      // signed Launcher URL ourselves with a one-time token, store the session,
+      // and SoftQuo's lobby then calls our /hooks/softquo/login with that token.
+      if (isSoftquoConfig(provider.config)) {
+        const launchToken = crypto.randomBytes(24).toString('hex');
+        const isMobile = /mobile|android|iphone|ipad/i.test(req.header('user-agent') ?? '');
+        const privateKey = openSoftquoSecrets(provider.encrypted_secret).private_key;
+        const launchUrl = buildSoftquoLaunchUrl(provider.config, privateKey, {
+          gameId: body.game_id,
+          token: launchToken,
+          backUrl: `${env.FRONTEND_URL}/games`,
+          openType: 'real',
+          language: body.language,
+          clientPlatform: isMobile ? 'mobile' : 'desktop',
+        });
+        const session = await client.query<{ id: string }>(
+          `INSERT INTO external_game_sessions
+             (tenant_id, user_id, provider_id, game_id, session_token,
+              launch_url, status, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, 'active', now() + interval '1 hour')
+           RETURNING id`,
+          [tenantId, req.user!.id, provider.id, body.game_id, launchToken, launchUrl]
+        );
+        void tryAudit(
+          {
+            tenantId,
+            actorId: req.user!.id,
+            actorType: 'user',
+            action: 'external_game.launch',
+            resource: 'external_game_sessions',
+            resourceId: session.rows[0].id,
+            payload: { provider: provider.name, game_id: body.game_id, kind: 'softquo' },
             ip: req.ip ?? null,
             userAgent: req.header('user-agent') ?? null,
             status: 'success',
